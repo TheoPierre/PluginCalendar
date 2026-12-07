@@ -1,0 +1,11 @@
+.pcal-admin .pcal-card { background: #fff; border: 1px solid #c3c4c7; border-radius: 4px; padding: 4px 20px 16px; margin: 16px 0; max-width: 1100px; }
+.pcal-admin .pcal-help { padding-top: 12px; }
+.pcal-admin .pcal-help code { user-select: all; }
+.pcal-sources td { vertical-align: top; }
+.pcal-sources .pcal-actions form { display: inline-block; margin: 0 4px 4px 0; }
+.pcal-sources .pcal-url { font-size: 11px; word-break: break-all; }
+.pcal-error { color: #b32d2e; }
+.pcal-swatch { display: inline-block; padding: 2px 10px; border-radius: 3px; font-size: 12px; border: 1px solid rgba(0,0,0,.08); }
+.column-pcal_color { width: 70px; }
+.pcal-source-notice { margin: 8px 0 0 !important; }
+.pcal-event-fields th { width: 160px; }
