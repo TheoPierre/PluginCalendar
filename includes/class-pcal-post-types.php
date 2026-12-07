@@ -29,7 +29,7 @@ class PCAL_Post_Types {
 				'labels'              => array(
 					'name'               => __( 'Événements', 'calendrier-maison' ),
 					'singular_name'      => __( 'Événement', 'calendrier-maison' ),
-					'menu_name'          => __( 'Calendrier', 'calendrier-maison' ),
+					'menu_name'          => __( 'PluginCalendar', 'calendrier-maison' ),
 					'all_items'          => __( 'Tous les événements', 'calendrier-maison' ),
 					'add_new'            => __( 'Ajouter', 'calendrier-maison' ),
 					'add_new_item'       => __( 'Ajouter un événement', 'calendrier-maison' ),

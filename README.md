@@ -1,4 +1,4 @@
-# Calendrier Maison
+# PluginCalendar
 
 Extension WordPress faite maison pour remplacer *The Events Calendar* : elle importe le calendrier Outlook (fichier `.ics` ou URL publiée synchronisée automatiquement) et l'affiche avec un shortcode compatible Elementor.
 
@@ -6,7 +6,7 @@ Extension WordPress faite maison pour remplacer *The Events Calendar* : elle imp
 
 - **Événements** : type de contenu « Événements » qui s'édite comme un article (titre, description, image, catégories, date, heure, lieu, lien).
 - **Catégories de couleur** : chaque catégorie a une couleur, une couleur de texte (automatique par défaut), une priorité et des **mots-clés de détection**. À l'import, un événement dont le titre contient un mot-clé (mot entier, sans tenir compte des majuscules ni des accents) reçoit la catégorie. Exemple : le mot-clé `FR` classe « FR - Excel » et « FR-WordPress-AS » dans *Formation*, mais pas « Frais ». Une catégorie Outlook du même nom fonctionne aussi.
-- **Import** (Calendrier › Importer) :
+- **Import** (PluginCalendar › Importer) :
   - fichier `.ics` téléversé ;
   - URL ICS publiée d'Outlook, synchronisée par WP-Cron (15 min à 1 jour) avec un bouton « Synchroniser maintenant ».
 - **Pas de doublons** : chaque occurrence est identifiée par l'UID Outlook (et la date d'origine pour les récurrences). Un réimport met à jour ce qui a changé, ignore ce qui n'a pas bougé et peut mettre à la corbeille ce qui a été supprimé dans Outlook.
@@ -23,9 +23,9 @@ Extension WordPress faite maison pour remplacer *The Events Calendar* : elle imp
 ## Installation
 
 1. Téléchargez le zip de ce dépôt (ou lancez `bin/build-zip.sh`), puis Extensions › Ajouter › Téléverser.
-2. Activez **Calendrier Maison**.
-3. Calendrier › Catégories : créez vos catégories (ex. *Formation* avec le mot-clé `FR`, *Pratique libre* avec `Pratique libre`) et leurs couleurs.
-4. Calendrier › Importer : collez l'URL ICS publiée d'Outlook (ou importez un fichier).
+2. Activez **PluginCalendar**.
+3. PluginCalendar › Catégories : créez vos catégories (ex. *Formation* avec le mot-clé `FR`, *Pratique libre* avec `Pratique libre`) et leurs couleurs.
+4. PluginCalendar › Importer : collez l'URL ICS publiée d'Outlook (ou importez un fichier).
 5. Dans Elementor, ajoutez un widget **Code court** avec `[calendrier]`.
 6. Quand tout est bon, désactivez *The Events Calendar*.
 
@@ -42,7 +42,7 @@ Outlook sur le web › Paramètres › Calendrier › Calendriers partagés › 
 
 `[pcal_calendrier]` est un alias si un autre plugin utilise déjà `[calendrier]`.
 
-## Réglages (Calendrier › Réglages)
+## Réglages (PluginCalendar › Réglages)
 
 Vue par défaut, premier jour de la semaine, format des heures, couleurs (sans catégorie, accent), plage horaire de la vue semaine, week-ends, légende, bouton « Ajouter à mon agenda », pages publiques par événement, seuil de l'affichage mobile, couleur des points mobiles, période importée (mois passés / à venir), fréquence de synchro, catégorie par défaut, portée des mots-clés, mots à exclure, événements privés ignorés, corbeille des événements supprimés dans Outlook, vidage du cache, suppression des données à la désinstallation.
 

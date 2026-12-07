@@ -178,9 +178,9 @@ class PCAL_Event_Admin {
 				'hierarchical'    => true,
 			)
 		);
-		$period = sanitize_key( $_GET['pcal_period'] ?? 'upcoming' );
+		$period = sanitize_key( $_GET['pcal_period'] ?? 'all' );
 		echo '<select name="pcal_period">';
-		foreach ( array( 'upcoming' => __( 'À venir', 'calendrier-maison' ), 'past' => __( 'Passés', 'calendrier-maison' ), 'all' => __( 'Toutes les dates', 'calendrier-maison' ) ) as $k => $label ) {
+		foreach ( array( 'all' => __( 'Toutes les dates', 'calendrier-maison' ), 'upcoming' => __( 'À venir', 'calendrier-maison' ), 'past' => __( 'Passés', 'calendrier-maison' ) ) as $k => $label ) {
 			printf( '<option value="%s" %s>%s</option>', esc_attr( $k ), selected( $period, $k, false ), esc_html( $label ) );
 		}
 		echo '</select>';
@@ -198,12 +198,12 @@ class PCAL_Event_Admin {
 			return;
 		}
 		$orderby = $query->get( 'orderby' );
-		$period  = sanitize_key( $_GET['pcal_period'] ?? 'upcoming' );
+		$period  = sanitize_key( $_GET['pcal_period'] ?? 'all' );
 		if ( ! $orderby || 'pcal_start' === $orderby ) {
 			$query->set( 'meta_key', '_pcal_start' );
 			$query->set( 'orderby', 'meta_value_num' );
 			if ( ! isset( $_GET['order'] ) ) {
-				$query->set( 'order', 'past' === $period ? 'DESC' : 'ASC' );
+				$query->set( 'order', 'upcoming' === $period ? 'ASC' : 'DESC' );
 			}
 		}
 		if ( 'all' !== $period && ! $query->get( 's' ) ) {

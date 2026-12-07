@@ -78,6 +78,8 @@ class PCAL_Shortcodes {
 				'vue'        => '',
 				'legende'    => $s['show_legend'] ? 'oui' : 'non',
 				'mobile'     => 'oui',
+				'taille'     => '',
+				'largeur'    => '',
 			),
 			$atts,
 			'calendrier'
@@ -144,7 +146,17 @@ class PCAL_Shortcodes {
 
 		++self::$instance;
 		$id    = 'pcal-' . self::$instance;
-		$style = sprintf( '--pcal-accent:%s;', esc_attr( $s['accent_color'] ) );
+		$sizes = PCAL_Settings::text_sizes();
+		$size  = array_key_exists( $atts['taille'], $sizes ) ? $atts['taille'] : ( array( 'petite' => 'small', 'normale' => 'normal', 'grande' => 'large', 'tres-grande' => 'xlarge' )[ sanitize_title( $atts['taille'] ) ] ?? $s['text_size'] );
+		$scale = $sizes[ $size ][1] ?? 1;
+		$width = '' !== $atts['largeur'] ? absint( $atts['largeur'] ) : (int) $s['max_width'];
+		$style = sprintf(
+			'--pcal-accent:%1$s;--pcal-scale:%2$s;--pcal-cell:%3$dpx;%4$s',
+			esc_attr( $s['accent_color'] ),
+			esc_attr( (string) $scale ),
+			(int) round( $s['cell_height'] * $scale ),
+			$width ? '--pcal-max-width:' . $width . 'px;' : ''
+		);
 
 		return sprintf(
 			'<div id="%1$s" class="pcal-calendar" style="%2$s" data-pcal="%3$s"><noscript>%4$s</noscript></div>',

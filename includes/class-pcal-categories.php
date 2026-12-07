@@ -83,7 +83,7 @@ class PCAL_Categories {
 		<tr class="form-field">
 			<th scope="row"><label for="pcal_keywords"><?php esc_html_e( 'Mots-clés de détection', 'calendrier-maison' ); ?></label></th>
 			<td><textarea id="pcal_keywords" name="pcal_keywords" rows="3"><?php echo esc_textarea( $v['keywords'] ); ?></textarea>
-				<p class="description"><?php esc_html_e( "Séparés par des virgules. Pour appliquer un nouveau mot-clé aux événements déjà importés : Calendrier › Réglages › Réappliquer les mots-clés.", 'calendrier-maison' ); ?></p></td>
+				<p class="description"><?php esc_html_e( "Séparés par des virgules. Pour appliquer un nouveau mot-clé aux événements déjà importés : PluginCalendar › Réglages › Réappliquer les mots-clés.", 'calendrier-maison' ); ?></p></td>
 		</tr>
 		<tr class="form-field">
 			<th scope="row"><label for="pcal_priority"><?php esc_html_e( 'Priorité', 'calendrier-maison' ); ?></label></th>

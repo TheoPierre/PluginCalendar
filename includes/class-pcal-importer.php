@@ -541,6 +541,39 @@ class PCAL_Importer {
 	}
 
 	/**
+	 * Met à la corbeille les créneaux sans détails déjà enregistrés (« Provisoire », « Occupé »…).
+	 */
+	public static function cleanup_busy() {
+		$ids = get_posts(
+			array(
+				'post_type'      => PCAL_POST_TYPE,
+				'post_status'    => array( 'publish', 'draft', 'pending', 'private', 'future' ),
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+			)
+		);
+		$n = 0;
+		foreach ( $ids as $id ) {
+			$title = pcal_normalize_text( html_entity_decode( (string) get_post_field( 'post_title', $id ), ENT_QUOTES, 'UTF-8' ) );
+			if ( ! self::is_busy_label( $title ) || get_post_meta( $id, '_pcal_locked', true ) ) {
+				continue;
+			}
+			update_post_meta( $id, '_pcal_trashed_by_sync', 1 );
+			if ( wp_trash_post( $id ) ) {
+				++$n;
+			}
+		}
+		if ( $n ) {
+			pcal_bump_cache_version();
+			if ( PCAL_Settings::get()['purge_cache'] ) {
+				pcal_purge_page_cache();
+			}
+		}
+		return $n;
+	}
+
+	/**
 	 * Met à la corbeille tous les événements importés non protégés.
 	 */
 	public static function trash_imported() {

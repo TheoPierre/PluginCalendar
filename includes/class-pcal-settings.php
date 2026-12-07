@@ -28,6 +28,7 @@ class PCAL_Settings {
 		add_action( 'admin_post_pcal_tool', array( __CLASS__, 'handle_tool' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'tool_notice' ) );
 		add_action( 'init', array( __CLASS__, 'maybe_flush_rewrite' ), 99 );
+		add_action( 'init', array( __CLASS__, 'maybe_upgrade' ), 100 );
 	}
 
 	public static function defaults() {
@@ -39,6 +40,9 @@ class PCAL_Settings {
 			'default_color'      => '#dde1e4',
 			'default_text_color' => '',
 			'accent_color'       => '#4caf50',
+			'text_size'          => 'normal',
+			'max_width'          => 0,
+			'cell_height'        => 130,
 			'slot_min'           => '07:00',
 			'slot_max'           => '21:00',
 			'show_weekends'      => 1,
@@ -61,6 +65,18 @@ class PCAL_Settings {
 			'purge_cache'        => 1,
 			// Avancé.
 			'delete_on_uninstall' => 0,
+		);
+	}
+
+	/**
+	 * Tailles de texte proposées et leur coefficient.
+	 */
+	public static function text_sizes() {
+		return array(
+			'small'  => array( __( 'Petite', 'calendrier-maison' ), 0.9 ),
+			'normal' => array( __( 'Normale', 'calendrier-maison' ), 1 ),
+			'large'  => array( __( 'Grande', 'calendrier-maison' ), 1.15 ),
+			'xlarge' => array( __( 'Très grande', 'calendrier-maison' ), 1.3 ),
 		);
 	}
 
@@ -112,6 +128,9 @@ class PCAL_Settings {
 		$out['accent_color']       = pcal_sanitize_color( $in['accent_color'] ?? '', $d['accent_color'] );
 		$out['slot_min']           = preg_match( '/^\d{2}:\d{2}$/', $in['slot_min'] ?? '' ) ? $in['slot_min'] : $d['slot_min'];
 		$out['slot_max']           = preg_match( '/^\d{2}:\d{2}$/', $in['slot_max'] ?? '' ) ? $in['slot_max'] : $d['slot_max'];
+		$out['text_size']          = array_key_exists( $in['text_size'] ?? '', self::text_sizes() ) ? $in['text_size'] : $d['text_size'];
+		$out['max_width']          = min( 3000, max( 0, (int) ( $in['max_width'] ?? 0 ) ) );
+		$out['cell_height']        = min( 400, max( 60, (int) ( $in['cell_height'] ?? 130 ) ) );
 		$out['mobile_breakpoint']  = min( 1400, max( 0, (int) ( $in['mobile_breakpoint'] ?? 768 ) ) );
 		$out['mobile_dots']        = in_array( $in['mobile_dots'] ?? '', array( 'accent', 'category' ), true ) ? $in['mobile_dots'] : $d['mobile_dots'];
 		$out['past_months']        = min( 120, max( 0, (int) ( $in['past_months'] ?? 6 ) ) );
@@ -140,6 +159,21 @@ class PCAL_Settings {
 		}
 		if ( ( $old['sync_interval'] ?? '' ) !== ( $new['sync_interval'] ?? '' ) ) {
 			PCAL_Sources::reschedule();
+		}
+		pcal_bump_cache_version();
+	}
+
+	/**
+	 * Tâches à lancer une fois après une mise à jour de l'extension.
+	 */
+	public static function maybe_upgrade() {
+		$installed = (string) get_option( 'pcal_db_version', '1.0.0' );
+		if ( version_compare( $installed, PCAL_VERSION, '>=' ) ) {
+			return;
+		}
+		update_option( 'pcal_db_version', PCAL_VERSION, true );
+		if ( version_compare( $installed, '1.1.0', '<' ) && self::get()['skip_busy'] ) {
+			PCAL_Importer::cleanup_busy();
 		}
 		pcal_bump_cache_version();
 	}
@@ -230,6 +264,13 @@ class PCAL_Settings {
 				<h2><?php esc_html_e( 'Affichage', 'calendrier-maison' ); ?></h2>
 				<table class="form-table" role="presentation">
 					<tr><th><?php esc_html_e( 'Vue par défaut', 'calendrier-maison' ); ?></th><td><?php self::select( 'default_view', array( 'month' => 'Mois', 'week' => 'Semaine', 'list' => 'Liste' ) ); ?></td></tr>
+					<tr><th><?php esc_html_e( 'Taille du calendrier', 'calendrier-maison' ); ?></th><td>
+						<p><label><?php esc_html_e( 'Taille du texte :', 'calendrier-maison' ); ?>
+						<?php self::select( 'text_size', array_map( function ( $v ) { return $v[0]; }, self::text_sizes() ) ); ?></label></p>
+						<p><label><?php esc_html_e( 'Hauteur des cases (vue mois) :', 'calendrier-maison' ); ?> <?php self::number( 'cell_height', 60, 400, 'px' ); ?></label></p>
+						<p><label><?php esc_html_e( 'Largeur maximale :', 'calendrier-maison' ); ?> <?php self::number( 'max_width', 0, 3000, __( 'px (0 = toute la largeur disponible, centré sinon)', 'calendrier-maison' ) ); ?></label></p>
+						<p class="description"><?php esc_html_e( "Le calendrier prend toute la largeur de son conteneur. S'il paraît trop étroit, élargissez aussi la section Elementor (Mise en page › Largeur du contenu : Pleine largeur).", 'calendrier-maison' ); ?></p>
+					</td></tr>
 					<tr><th><?php esc_html_e( 'Premier jour de la semaine', 'calendrier-maison' ); ?></th><td><?php self::select( 'first_day', $days ); ?></td></tr>
 					<tr><th><?php esc_html_e( 'Format des heures', 'calendrier-maison' ); ?></th><td><?php self::select( 'time_format', array( 'H:i' => '09:00', 'G\hi' => '9h00', 'g:i a' => '9:00 am' ) ); ?></td></tr>
 					<tr><th><?php esc_html_e( 'Couleur des événements sans catégorie', 'calendrier-maison' ); ?></th><td><?php self::color( 'default_color', '#dde1e4' ); ?></td></tr>
@@ -291,6 +332,12 @@ class PCAL_Settings {
 					<input type="hidden" name="tool" value="recategorize">
 					<?php submit_button( __( 'Réappliquer les mots-clés à tous les événements', 'calendrier-maison' ), 'secondary', 'submit', false ); ?>
 				</form>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-block;margin-right:12px">
+					<?php wp_nonce_field( 'pcal_tool' ); ?>
+					<input type="hidden" name="action" value="pcal_tool">
+					<input type="hidden" name="tool" value="cleanup_busy">
+					<?php submit_button( __( 'Retirer les « Provisoire » / « Occupé »', 'calendrier-maison' ), 'secondary', 'submit', false ); ?>
+				</form>
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-block" onsubmit="return confirm('<?php echo esc_js( __( 'Mettre à la corbeille tous les événements importés (hors événements protégés) ?', 'calendrier-maison' ) ); ?>');">
 					<?php wp_nonce_field( 'pcal_tool' ); ?>
 					<input type="hidden" name="action" value="pcal_tool">
@@ -313,6 +360,9 @@ class PCAL_Settings {
 		if ( 'recategorize' === $tool ) {
 			$n   = PCAL_Importer::recategorize_all();
 			$msg = sprintf( _n( '%d événement recatégorisé.', '%d événements recatégorisés.', $n, 'calendrier-maison' ), $n );
+		} elseif ( 'cleanup_busy' === $tool ) {
+			$n   = PCAL_Importer::cleanup_busy();
+			$msg = sprintf( _n( '%d créneau sans détails mis à la corbeille.', '%d créneaux sans détails mis à la corbeille.', $n, 'calendrier-maison' ), $n );
 		} elseif ( 'trash_imported' === $tool ) {
 			$n   = PCAL_Importer::trash_imported();
 			$msg = sprintf( _n( '%d événement mis à la corbeille.', '%d événements mis à la corbeille.', $n, 'calendrier-maison' ), $n );

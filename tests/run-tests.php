@@ -18,7 +18,7 @@ $_SERVER['REQUEST_URI'] = '/';
 require $wp_path . '/wp-load.php';
 
 if ( ! defined( 'PCAL_VERSION' ) ) {
-	fwrite( STDERR, "L'extension Calendrier Maison n'est pas active.\n" );
+	fwrite( STDERR, "L'extension PluginCalendar n'est pas active.\n" );
 	exit( 1 );
 }
 
@@ -187,6 +187,16 @@ $res = PCAL_Importer::import( $ics3, 'file' );
 check( 'Option réactivée : « Provisoire » retiré au réimport', 'trash' === get_post_status( $prov ) && 1 === $res['deleted'], wp_json_encode( $res ) );
 check( 'Libellés reconnus', PCAL_Importer::is_busy_label( pcal_normalize_text( 'Occupé' ) ) && PCAL_Importer::is_busy_label( pcal_normalize_text( 'Absent du bureau' ) ) && ! PCAL_Importer::is_busy_label( pcal_normalize_text( 'Provisoire : réunion budget' ) ) );
 
+// Créneau « Provisoire » déjà en base (ancienne version) : masqué à l'affichage puis nettoyé.
+$ghost = wp_insert_post( array( 'post_type' => PCAL_POST_TYPE, 'post_status' => 'publish', 'post_title' => 'Provisoire' ) );
+update_post_meta( $ghost, '_pcal_start', strtotime( '2026-12-08 14:00:00 UTC' ) );
+update_post_meta( $ghost, '_pcal_end', strtotime( '2026-12-08 17:00:00 UTC' ) );
+update_post_meta( $ghost, '_pcal_key', 'GHOST' );
+pcal_bump_cache_version();
+$api = PCAL_REST::query( strtotime( '2026-12-08 00:00 UTC' ), strtotime( '2026-12-09 12:00 UTC' ) );
+check( '« Provisoire » en base : jamais affiché', ! in_array( 'Provisoire', wp_list_pluck( $api, 'title' ), true ) );
+check( 'Nettoyage : « Provisoire » mis à la corbeille', 1 === PCAL_Importer::cleanup_busy() && 'trash' === get_post_status( $ghost ) );
+
 echo "REST\n";
 $req = new WP_REST_Request( 'GET', '/pcal/v1/events' );
 $req->set_query_params( array( 'start' => '2026-11-30', 'end' => '2027-01-04' ) );
@@ -212,6 +222,8 @@ echo "Shortcodes\n";
 $html = do_shortcode( '[calendrier categories="formation" vue="semaine"]' );
 check( '[calendrier] produit le conteneur et la config', false !== strpos( $html, 'class="pcal-calendar"' ) && false !== strpos( $html, '&quot;view&quot;:&quot;week&quot;' ) );
 check( 'Scripts chargés', wp_script_is( 'pcal-calendar', 'enqueued' ) );
+$html = do_shortcode( '[calendrier taille="grande" largeur="1400"]' );
+check( 'Taille et largeur appliquées', false !== strpos( $html, '--pcal-scale:1.15' ) && false !== strpos( $html, '--pcal-max-width:1400px' ) );
 $html = do_shortcode( '[prochains_evenements nombre="3"]' );
 check( '[prochains_evenements] liste 3 éléments', 3 === substr_count( $html, 'pcal-upcoming-item' ) );
 

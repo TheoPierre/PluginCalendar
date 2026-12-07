@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Crée calendrier-maison.zip, prêt à téléverser dans Extensions › Ajouter.
+# Crée plugincalendar.zip, prêt à téléverser dans Extensions › Ajouter.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-OUT="${1:-$(pwd)/calendrier-maison.zip}"
+OUT="${1:-$(pwd)/plugincalendar.zip}"
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/calendrier-maison"
 cp -r calendrier-maison.php uninstall.php readme.txt README.md includes assets "$TMP/calendrier-maison/"

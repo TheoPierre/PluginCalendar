@@ -100,9 +100,14 @@ class PCAL_REST {
 			);
 		}
 
-		$q   = new WP_Query( $args );
-		$out = array();
+		$q         = new WP_Query( $args );
+		$out       = array();
+		$skip_busy = ! empty( PCAL_Settings::get()['skip_busy'] );
 		foreach ( $q->posts as $post ) {
+			// Les créneaux sans détails (« Provisoire »…) ne sont jamais affichés quand l'option est active.
+			if ( $skip_busy && PCAL_Importer::is_busy_label( pcal_normalize_text( html_entity_decode( $post->post_title, ENT_QUOTES, 'UTF-8' ) ) ) ) {
+				continue;
+			}
 			$out[] = pcal_get_event_data( $post );
 		}
 		set_transient( $cache_key, $out, 12 * HOUR_IN_SECONDS );

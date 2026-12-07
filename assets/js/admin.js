@@ -1,4 +1,4 @@
-/* Calendrier Maison — administration : sélecteurs de couleur et champs « Toute la journée ». */
+/* PluginCalendar — administration : sélecteurs de couleur et champs « Toute la journée ». */
 (function ($) {
 	'use strict';
 	$(function () {

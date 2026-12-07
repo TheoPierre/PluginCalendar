@@ -1,8 +1,8 @@
 <?php
 /**
- * Plugin Name:       Calendrier Maison
+ * Plugin Name:       PluginCalendar
  * Description:       Calendrier d'événements fait maison : import ICS (fichier ou URL Outlook synchronisée), catégories de couleur avec mots-clés, shortcode [calendrier] compatible Elementor (vues mois, semaine, liste, popup et affichage mobile).
- * Version:           1.0.0
+ * Version:           1.1.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Théo Pierre
@@ -13,7 +13,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'PCAL_VERSION', '1.0.0' );
+define( 'PCAL_VERSION', '1.1.0' );
 define( 'PCAL_FILE', __FILE__ );
 define( 'PCAL_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PCAL_URL', plugin_dir_url( __FILE__ ) );

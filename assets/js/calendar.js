@@ -1,5 +1,5 @@
 /**
- * Calendrier Maison — affichage public.
+ * PluginCalendar — affichage public.
  * Bureau : FullCalendar (mois, semaine, liste) avec barre d'outils personnalisée.
  * Mobile (largeur du bloc < seuil) : mini-calendrier avec points + liste des événements du jour.
  */
@@ -635,7 +635,7 @@
 		var tz = this.cfg.timezone && this.cfg.timezone.indexOf('/') > 0 ? ';TZID=' + this.cfg.timezone : '';
 
 		var lines = [
-			'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//' + esc(this.cfg.siteName) + '//Calendrier Maison//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+			'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//' + esc(this.cfg.siteName) + '//PluginCalendar//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
 			'BEGIN:VEVENT',
 			'UID:' + esc((ev.props && ev.props.uid) || ('pcal-' + ev.start.getTime() + '@' + location.hostname)),
 			'DTSTAMP:' + stamp,
