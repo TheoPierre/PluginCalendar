@@ -172,6 +172,10 @@ class PCAL_Settings {
 			return;
 		}
 		update_option( 'pcal_db_version', PCAL_VERSION, true );
+		// Site déjà configuré avant l'assistant : pas besoin de l'afficher.
+		if ( ! get_option( 'pcal_setup_done' ) && ( wp_count_posts( PCAL_POST_TYPE )->publish > 0 || PCAL_Sources::all() ) ) {
+			update_option( 'pcal_setup_done', 1 );
+		}
 		if ( version_compare( $installed, '1.1.0', '<' ) && self::get()['skip_busy'] ) {
 			PCAL_Importer::cleanup_busy();
 		}
@@ -191,19 +195,30 @@ class PCAL_Settings {
 		return self::OPTION . '[' . $key . ']';
 	}
 
-	private static function checkbox( $key, $label ) {
-		$s = self::get();
-		printf(
-			'<label><input type="checkbox" name="%1$s" value="1" %2$s> %3$s</label>',
-			esc_attr( self::field_name( $key ) ),
-			checked( ! empty( $s[ $key ] ), true, false ),
-			esc_html( $label )
-		);
+	/**
+	 * Interrupteur on/off (case à cocher stylée).
+	 */
+	private static function toggle( $key, $label, $help = '' ) {
+		$s  = self::get();
+		$id = 'pcal-' . $key;
+		?>
+		<div class="pcal-row">
+			<div class="pcal-row-text">
+				<label for="<?php echo esc_attr( $id ); ?>" class="pcal-row-label"><?php echo esc_html( $label ); ?></label>
+				<?php if ( $help ) : ?><span class="pcal-row-help"><?php echo esc_html( $help ); ?></span><?php endif; ?>
+			</div>
+			<span class="pcal-switch">
+				<input type="hidden" name="<?php echo esc_attr( self::field_name( $key ) ); ?>" value="0">
+				<input type="checkbox" role="switch" id="<?php echo esc_attr( $id ); ?>" name="<?php echo esc_attr( self::field_name( $key ) ); ?>" value="1" data-preview="<?php echo esc_attr( $key ); ?>" <?php checked( ! empty( $s[ $key ] ) ); ?>>
+				<span class="pcal-switch-track" aria-hidden="true"></span>
+			</span>
+		</div>
+		<?php
 	}
 
-	private static function select( $key, $options ) {
+	private static function select( $key, $options, $id = '' ) {
 		$s = self::get();
-		echo '<select name="' . esc_attr( self::field_name( $key ) ) . '">';
+		printf( '<select id="%s" name="%s" data-preview="%s">', esc_attr( $id ? $id : 'pcal-' . $key ), esc_attr( self::field_name( $key ) ), esc_attr( $key ) );
 		foreach ( $options as $value => $label ) {
 			printf( '<option value="%s" %s>%s</option>', esc_attr( $value ), selected( (string) $s[ $key ], (string) $value, false ), esc_html( $label ) );
 		}
@@ -213,7 +228,8 @@ class PCAL_Settings {
 	private static function color( $key, $placeholder = '' ) {
 		$s = self::get();
 		printf(
-			'<input type="text" class="pcal-color-field" name="%1$s" value="%2$s" data-default-color="%3$s">',
+			'<input type="text" id="pcal-%1$s" class="pcal-color-field" name="%2$s" value="%3$s" data-default-color="%4$s" data-preview="%1$s">',
+			esc_attr( $key ),
 			esc_attr( self::field_name( $key ) ),
 			esc_attr( $s[ $key ] ),
 			esc_attr( $placeholder )
@@ -223,7 +239,8 @@ class PCAL_Settings {
 	private static function number( $key, $min, $max, $suffix = '' ) {
 		$s = self::get();
 		printf(
-			'<input type="number" class="small-text" name="%1$s" value="%2$d" min="%3$d" max="%4$d"> %5$s',
+			'<span class="pcal-input-suffix"><input type="number" id="pcal-%1$s" name="%2$s" value="%3$d" min="%4$d" max="%5$d" data-preview="%1$s"><span>%6$s</span></span>',
+			esc_attr( $key ),
 			esc_attr( self::field_name( $key ) ),
 			(int) $s[ $key ],
 			(int) $min,
@@ -232,119 +249,273 @@ class PCAL_Settings {
 		);
 	}
 
+	/**
+	 * Champ avec libellé et aide, dans une grille.
+	 */
+	private static function field( $key, $label, $control, $help = '' ) {
+		echo '<div class="pcal-field"><label class="pcal-field-label" for="pcal-' . esc_attr( $key ) . '">' . esc_html( $label ) . '</label>';
+		$control();
+		if ( $help ) {
+			echo '<p class="pcal-field-help">' . esc_html( $help ) . '</p>';
+		}
+		echo '</div>';
+	}
+
+	private static function card_open( $title, $intro = '' ) {
+		echo '<section class="pcal-card2"><h2>' . esc_html( $title ) . '</h2>';
+		if ( $intro ) {
+			echo '<p class="pcal-card-intro">' . esc_html( $intro ) . '</p>';
+		}
+	}
+
+	private static function tool_button( $tool, $label, $class = 'button', $confirm = '' ) {
+		?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" <?php echo $confirm ? 'onsubmit="return confirm(\'' . esc_js( $confirm ) . '\');"' : ''; ?>>
+			<?php wp_nonce_field( 'pcal_tool' ); ?>
+			<input type="hidden" name="action" value="pcal_tool">
+			<input type="hidden" name="tool" value="<?php echo esc_attr( $tool ); ?>">
+			<button type="submit" class="<?php echo esc_attr( $class ); ?>"><?php echo esc_html( $label ); ?></button>
+		</form>
+		<?php
+	}
+
+	/**
+	 * Catégories pour l'aperçu (nom et couleur).
+	 */
+	private static function preview_categories() {
+		$terms = get_terms( array( 'taxonomy' => PCAL_TAXONOMY, 'hide_empty' => false, 'number' => 4 ) );
+		$out   = array();
+		if ( ! is_wp_error( $terms ) ) {
+			foreach ( $terms as $t ) {
+				$c     = pcal_term_colors( $t->term_id );
+				$out[] = array( $t->name, $c['bg'], $c['text'] );
+			}
+		}
+		if ( ! $out ) {
+			$out = array( array( __( 'Formation', 'calendrier-maison' ), '#dde1e4', '#1f2937' ), array( __( 'Pratique libre', 'calendrier-maison' ), '#a9b9d9', '#1f2937' ) );
+		}
+		return $out;
+	}
+
 	public static function render() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
-		$s         = self::get();
-		$terms     = get_terms( array( 'taxonomy' => PCAL_TAXONOMY, 'hide_empty' => false ) );
-		$cat_opts  = array( 0 => __( '— Aucune —', 'calendrier-maison' ) );
+		$s        = self::get();
+		$terms    = get_terms( array( 'taxonomy' => PCAL_TAXONOMY, 'hide_empty' => false ) );
+		$cat_opts = array( 0 => __( '— Aucune —', 'calendrier-maison' ) );
 		if ( ! is_wp_error( $terms ) ) {
 			foreach ( $terms as $t ) {
 				$cat_opts[ $t->term_id ] = $t->name;
 			}
 		}
-		$days = array( 1 => 'Lundi', 2 => 'Mardi', 3 => 'Mercredi', 4 => 'Jeudi', 5 => 'Vendredi', 6 => 'Samedi', 0 => 'Dimanche' );
+		$days  = array( 1 => 'Lundi', 2 => 'Mardi', 3 => 'Mercredi', 4 => 'Jeudi', 5 => 'Vendredi', 6 => 'Samedi', 0 => 'Dimanche' );
+		$sizes = self::text_sizes();
+		$tabs  = array(
+			'affichage' => __( 'Affichage', 'calendrier-maison' ),
+			'couleurs'  => __( 'Couleurs', 'calendrier-maison' ),
+			'import'    => __( 'Import et synchro', 'calendrier-maison' ),
+			'avance'    => __( 'Avancé', 'calendrier-maison' ),
+			'outils'    => __( 'Outils', 'calendrier-maison' ),
+		);
+		$cats  = self::preview_categories();
 		?>
-		<div class="wrap pcal-admin">
-			<h1><?php esc_html_e( 'Réglages du calendrier', 'calendrier-maison' ); ?></h1>
+		<div class="wrap pcal-settings" style="--pcal-admin-accent:<?php echo esc_attr( $s['accent_color'] ); ?>">
+			<h1 class="screen-reader-text"><?php esc_html_e( 'Réglages PluginCalendar', 'calendrier-maison' ); ?></h1>
+			<?php settings_errors(); ?>
 
-			<div class="pcal-card pcal-help">
-				<strong><?php esc_html_e( 'Afficher le calendrier', 'calendrier-maison' ); ?></strong>
-				<p><?php esc_html_e( 'Dans Elementor, ajoutez un widget « Code court » et collez :', 'calendrier-maison' ); ?> <code>[calendrier]</code></p>
-				<p><?php esc_html_e( 'Options :', 'calendrier-maison' ); ?>
-					<code>[calendrier categories="formation,pratique-libre" vue="mois|semaine|liste" legende="oui|non" filtres="oui|non"]</code>
-					— <?php esc_html_e( 'Liste des prochains événements :', 'calendrier-maison' ); ?> <code>[prochains_evenements nombre="5"]</code>
-				</p>
-			</div>
-
-			<form method="post" action="options.php">
+			<form method="post" action="options.php" id="pcal-settings-form">
 				<?php settings_fields( 'pcal_settings_group' ); ?>
 
-				<h2><?php esc_html_e( 'Affichage', 'calendrier-maison' ); ?></h2>
-				<table class="form-table" role="presentation">
-					<tr><th><?php esc_html_e( 'Vue par défaut', 'calendrier-maison' ); ?></th><td><?php self::select( 'default_view', array( 'month' => 'Mois', 'week' => 'Semaine', 'list' => 'Liste' ) ); ?></td></tr>
-					<tr><th><?php esc_html_e( 'Taille du calendrier', 'calendrier-maison' ); ?></th><td>
-						<p><label><?php esc_html_e( 'Taille du texte :', 'calendrier-maison' ); ?>
-						<?php self::select( 'text_size', array_map( function ( $v ) { return $v[0]; }, self::text_sizes() ) ); ?></label></p>
-						<p><label><?php esc_html_e( 'Hauteur des cases (vue mois) :', 'calendrier-maison' ); ?> <?php self::number( 'cell_height', 60, 400, 'px' ); ?></label></p>
-						<p><label><?php esc_html_e( 'Largeur maximale :', 'calendrier-maison' ); ?> <?php self::number( 'max_width', 0, 3000, __( 'px (0 = toute la largeur disponible, centré sinon)', 'calendrier-maison' ) ); ?></label></p>
-						<p class="description"><?php esc_html_e( "Le calendrier prend toute la largeur de son conteneur. S'il paraît trop étroit, élargissez aussi la section Elementor (Mise en page › Largeur du contenu : Pleine largeur).", 'calendrier-maison' ); ?></p>
-					</td></tr>
-					<tr><th><?php esc_html_e( 'Premier jour de la semaine', 'calendrier-maison' ); ?></th><td><?php self::select( 'first_day', $days ); ?></td></tr>
-					<tr><th><?php esc_html_e( 'Format des heures', 'calendrier-maison' ); ?></th><td><?php self::select( 'time_format', array( 'H:i' => '09:00', 'G\hi' => '9h00', 'g:i a' => '9:00 am' ) ); ?></td></tr>
-					<tr><th><?php esc_html_e( 'Couleur des événements sans catégorie', 'calendrier-maison' ); ?></th><td><?php self::color( 'default_color', '#dde1e4' ); ?></td></tr>
-					<tr><th><?php esc_html_e( 'Couleur du texte (sans catégorie)', 'calendrier-maison' ); ?></th><td><?php self::color( 'default_text_color' ); ?><p class="description"><?php esc_html_e( 'Laissez vide pour un contraste automatique.', 'calendrier-maison' ); ?></p></td></tr>
-					<tr><th><?php esc_html_e( "Couleur d'accent", 'calendrier-maison' ); ?></th><td><?php self::color( 'accent_color', '#4caf50' ); ?><p class="description"><?php esc_html_e( "Jour courant, jour sélectionné et points sur mobile.", 'calendrier-maison' ); ?></p></td></tr>
-					<tr><th><?php esc_html_e( 'Plage horaire de la vue semaine', 'calendrier-maison' ); ?></th><td>
-						<input type="time" name="<?php echo esc_attr( self::field_name( 'slot_min' ) ); ?>" value="<?php echo esc_attr( $s['slot_min'] ); ?>"> —
-						<input type="time" name="<?php echo esc_attr( self::field_name( 'slot_max' ) ); ?>" value="<?php echo esc_attr( $s['slot_max'] ); ?>">
-					</td></tr>
-					<tr><th><?php esc_html_e( 'Options', 'calendrier-maison' ); ?></th><td>
-						<?php self::checkbox( 'show_weekends', __( 'Afficher le samedi et le dimanche', 'calendrier-maison' ) ); ?><br>
-						<?php self::checkbox( 'show_legend', __( 'Afficher la légende des catégories (cliquable pour filtrer)', 'calendrier-maison' ) ); ?><br>
-						<?php self::checkbox( 'popup_ics_button', __( 'Bouton « Ajouter à mon agenda » dans la popup', 'calendrier-maison' ) ); ?><br>
-						<?php self::checkbox( 'public_pages', __( "Créer une page publique pour chaque événement (lien « Voir l'événement » dans la popup)", 'calendrier-maison' ) ); ?>
-					</td></tr>
-					<tr><th><?php esc_html_e( 'Affichage mobile', 'calendrier-maison' ); ?></th><td>
-						<?php
-						/* translators: %s: champ numérique */
-						self::number( 'mobile_breakpoint', 0, 1400, __( 'px : en dessous de cette largeur, affichage mobile (mini-calendrier + liste du jour). 0 = désactivé.', 'calendrier-maison' ) );
-						?>
-						<p><?php esc_html_e( 'Couleur des points :', 'calendrier-maison' ); ?> <?php self::select( 'mobile_dots', array( 'accent' => "Couleur d'accent (gris pour les jours passés)", 'category' => 'Couleur de la catégorie' ) ); ?></p>
-					</td></tr>
-				</table>
+				<header class="pcal-header">
+					<div class="pcal-brand">
+						<span class="pcal-logo" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 2.5v4M16 2.5v4"/></svg></span>
+						<div>
+							<p class="pcal-brand-name">PluginCalendar</p>
+							<p class="pcal-brand-sub"><?php esc_html_e( 'Réglages du calendrier', 'calendrier-maison' ); ?></p>
+						</div>
+					</div>
+					<div class="pcal-header-actions">
+						<a class="pcal-link" href="<?php echo esc_url( admin_url( 'edit.php?post_type=' . PCAL_POST_TYPE . '&page=' . PCAL_Setup::PAGE ) ); ?>"><?php esc_html_e( "Relancer l'assistant", 'calendrier-maison' ); ?></a>
+						<span class="pcal-dirty" hidden><?php esc_html_e( 'Modifications non enregistrées', 'calendrier-maison' ); ?></span>
+						<button type="submit" class="pcal-btn-primary"><?php esc_html_e( 'Enregistrer', 'calendrier-maison' ); ?></button>
+					</div>
+				</header>
 
-				<h2><?php esc_html_e( 'Import et synchronisation', 'calendrier-maison' ); ?></h2>
-				<table class="form-table" role="presentation">
-					<tr><th><?php esc_html_e( 'Période importée', 'calendrier-maison' ); ?></th><td>
-						<?php self::number( 'past_months', 0, 120, __( 'mois dans le passé', 'calendrier-maison' ) ); ?>
-						&nbsp; <?php self::number( 'future_months', 1, 60, __( 'mois dans le futur', 'calendrier-maison' ) ); ?>
-						<p class="description"><?php esc_html_e( "Les événements récurrents sont dépliés en occurrences sur cette période. Elle avance d'elle-même à chaque synchro.", 'calendrier-maison' ); ?></p>
-					</td></tr>
-					<tr><th><?php esc_html_e( 'Fréquence de synchro des URL', 'calendrier-maison' ); ?></th><td><?php self::select( 'sync_interval', PCAL_Sources::intervals() ); ?></td></tr>
-					<tr><th><?php esc_html_e( 'Catégorie par défaut', 'calendrier-maison' ); ?></th><td><?php self::select( 'default_category', $cat_opts ); ?><p class="description"><?php esc_html_e( "Utilisée quand aucun mot-clé ne correspond.", 'calendrier-maison' ); ?></p></td></tr>
-					<tr><th><?php esc_html_e( 'Recherche des mots-clés', 'calendrier-maison' ); ?></th><td><?php self::select( 'keyword_scope', array( 'title' => 'Dans le titre seulement', 'title_description' => 'Dans le titre et la description' ) ); ?></td></tr>
-					<tr><th><?php esc_html_e( 'Exclure les événements dont le titre contient', 'calendrier-maison' ); ?></th><td>
-						<textarea name="<?php echo esc_attr( self::field_name( 'exclude_keywords' ) ); ?>" rows="2" class="large-text" placeholder="Occupé, Annulé"><?php echo esc_textarea( $s['exclude_keywords'] ); ?></textarea>
-					</td></tr>
-					<tr><th><?php esc_html_e( 'Options', 'calendrier-maison' ); ?></th><td>
-						<?php self::checkbox( 'delete_missing', __( 'Mettre à la corbeille les événements supprimés dans Outlook (synchro par URL)', 'calendrier-maison' ) ); ?><br>
-						<?php self::checkbox( 'skip_private', __( 'Ignorer les événements marqués « Privé » dans Outlook', 'calendrier-maison' ) ); ?><br>
-						<?php self::checkbox( 'skip_busy', __( 'Ignorer les créneaux sans détails (titre « Provisoire », « Occupé », « Absent »…)', 'calendrier-maison' ) ); ?><br>
-						<?php self::checkbox( 'purge_cache', __( 'Vider le cache du site (WP Fastest Cache…) quand un import change des événements', 'calendrier-maison' ) ); ?>
-					</td></tr>
-				</table>
+				<div class="pcal-shortcode-bar">
+					<span><?php esc_html_e( 'Code à coller dans un widget « Code court » Elementor :', 'calendrier-maison' ); ?></span>
+					<code id="pcal-sc">[calendrier]</code>
+					<button type="button" class="button pcal-copy" data-copy="#pcal-sc"><?php esc_html_e( 'Copier', 'calendrier-maison' ); ?></button>
+					<details class="pcal-sc-more"><summary><?php esc_html_e( 'Autres options', 'calendrier-maison' ); ?></summary>
+						<p><code>[calendrier categories="formation,pratique-libre" vue="semaine" taille="grande" largeur="1400" legende="non"]</code></p>
+						<p><code>[prochains_evenements nombre="5"]</code> — <?php esc_html_e( 'liste des prochains événements', 'calendrier-maison' ); ?></p>
+					</details>
+				</div>
 
-				<h2><?php esc_html_e( 'Avancé', 'calendrier-maison' ); ?></h2>
-				<table class="form-table" role="presentation">
-					<tr><th><?php esc_html_e( 'Désinstallation', 'calendrier-maison' ); ?></th><td><?php self::checkbox( 'delete_on_uninstall', __( "Supprimer tous les événements, catégories et réglages quand l'extension est supprimée", 'calendrier-maison' ) ); ?></td></tr>
-				</table>
+				<nav class="pcal-tabs" role="tablist" aria-label="<?php esc_attr_e( 'Sections des réglages', 'calendrier-maison' ); ?>">
+					<?php $first = true; foreach ( $tabs as $id => $label ) : ?>
+						<button type="button" role="tab" id="pcal-tab-<?php echo esc_attr( $id ); ?>" aria-controls="pcal-panel-<?php echo esc_attr( $id ); ?>" aria-selected="<?php echo $first ? 'true' : 'false'; ?>" data-tab="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $label ); ?></button>
+					<?php $first = false; endforeach; ?>
+				</nav>
 
-				<?php submit_button(); ?>
+				<div class="pcal-layout">
+					<div class="pcal-main">
+
+						<div class="pcal-panel" role="tabpanel" id="pcal-panel-affichage" aria-labelledby="pcal-tab-affichage">
+							<?php self::card_open( __( 'Taille et mise en page', 'calendrier-maison' ), __( 'Ajustez la taille du calendrier sur la page.', 'calendrier-maison' ) ); ?>
+								<div class="pcal-field">
+									<span class="pcal-field-label" id="pcal-size-label"><?php esc_html_e( 'Taille du texte', 'calendrier-maison' ); ?></span>
+									<div class="pcal-segmented" role="radiogroup" aria-labelledby="pcal-size-label">
+										<?php foreach ( $sizes as $k => $v ) : ?>
+											<label><input type="radio" name="<?php echo esc_attr( self::field_name( 'text_size' ) ); ?>" value="<?php echo esc_attr( $k ); ?>" data-preview="text_size" data-scale="<?php echo esc_attr( (string) $v[1] ); ?>" <?php checked( $s['text_size'], $k ); ?>><span><?php echo esc_html( $v[0] ); ?></span></label>
+										<?php endforeach; ?>
+									</div>
+								</div>
+								<div class="pcal-grid2">
+									<?php
+									self::field( 'cell_height', __( 'Hauteur des cases (vue mois)', 'calendrier-maison' ), function () { self::number( 'cell_height', 60, 400, 'px' ); } );
+									self::field( 'max_width', __( 'Largeur maximale', 'calendrier-maison' ), function () { self::number( 'max_width', 0, 3000, 'px' ); }, __( '0 = toute la largeur disponible.', 'calendrier-maison' ) );
+									self::field( 'default_view', __( 'Vue par défaut', 'calendrier-maison' ), function () { self::select( 'default_view', array( 'month' => 'Mois', 'week' => 'Semaine', 'list' => 'Liste' ) ); } );
+									self::field( 'first_day', __( 'Premier jour de la semaine', 'calendrier-maison' ), function () use ( $days ) { self::select( 'first_day', $days ); } );
+									self::field( 'time_format', __( 'Format des heures', 'calendrier-maison' ), function () { self::select( 'time_format', array( 'H:i' => '09:00', 'G\hi' => '9h00', 'g:i a' => '9:00 am' ) ); } );
+									?>
+									<div class="pcal-field">
+										<label class="pcal-field-label" for="pcal-slot_min"><?php esc_html_e( 'Heures de la vue semaine', 'calendrier-maison' ); ?></label>
+										<span class="pcal-inline">
+											<input type="time" id="pcal-slot_min" name="<?php echo esc_attr( self::field_name( 'slot_min' ) ); ?>" value="<?php echo esc_attr( $s['slot_min'] ); ?>" aria-label="<?php esc_attr_e( 'Début', 'calendrier-maison' ); ?>">
+											<span>→</span>
+											<input type="time" name="<?php echo esc_attr( self::field_name( 'slot_max' ) ); ?>" value="<?php echo esc_attr( $s['slot_max'] ); ?>" aria-label="<?php esc_attr_e( 'Fin', 'calendrier-maison' ); ?>">
+										</span>
+									</div>
+								</div>
+								<p class="pcal-field-help"><?php esc_html_e( "Le calendrier prend la largeur de son conteneur : s'il paraît étroit, passez aussi la section Elementor en « Pleine largeur ».", 'calendrier-maison' ); ?></p>
+							</section>
+
+							<?php self::card_open( __( "Options d'affichage", 'calendrier-maison' ) ); ?>
+								<?php
+								self::toggle( 'show_legend', __( 'Légende des catégories', 'calendrier-maison' ), __( 'Pastilles cliquables pour filtrer le calendrier', 'calendrier-maison' ) );
+								self::toggle( 'popup_ics_button', __( 'Bouton « Ajouter à mon agenda »', 'calendrier-maison' ), __( "Dans la popup d'un événement", 'calendrier-maison' ) );
+								self::toggle( 'show_weekends', __( 'Samedi et dimanche', 'calendrier-maison' ), __( 'Afficher les week-ends', 'calendrier-maison' ) );
+								self::toggle( 'public_pages', __( 'Page publique par événement', 'calendrier-maison' ), __( "Ajoute un lien « Voir l'événement » dans la popup", 'calendrier-maison' ) );
+								?>
+							</section>
+
+							<?php self::card_open( __( 'Mobile', 'calendrier-maison' ) ); ?>
+								<div class="pcal-grid2">
+									<?php
+									self::field( 'mobile_breakpoint', __( 'Affichage mobile en dessous de', 'calendrier-maison' ), function () { self::number( 'mobile_breakpoint', 0, 1400, 'px' ); }, __( '0 = jamais.', 'calendrier-maison' ) );
+									self::field( 'mobile_dots', __( 'Couleur des points', 'calendrier-maison' ), function () { self::select( 'mobile_dots', array( 'accent' => "Couleur d'accent", 'category' => 'Couleur de la catégorie' ) ); } );
+									?>
+								</div>
+							</section>
+						</div>
+
+						<div class="pcal-panel" role="tabpanel" id="pcal-panel-couleurs" aria-labelledby="pcal-tab-couleurs" hidden>
+							<?php self::card_open( __( 'Couleurs', 'calendrier-maison' ), __( 'Les couleurs de chaque catégorie se règlent dans PluginCalendar › Catégories.', 'calendrier-maison' ) ); ?>
+								<div class="pcal-grid2">
+									<?php
+									self::field( 'accent_color', __( "Couleur d'accent", 'calendrier-maison' ), function () { self::color( 'accent_color', '#4caf50' ); }, __( 'Jour courant, jour sélectionné, boutons.', 'calendrier-maison' ) );
+									self::field( 'default_color', __( 'Événements sans catégorie', 'calendrier-maison' ), function () { self::color( 'default_color', '#dde1e4' ); } );
+									self::field( 'default_text_color', __( 'Texte des événements sans catégorie', 'calendrier-maison' ), function () { self::color( 'default_text_color' ); }, __( 'Vide = contraste automatique.', 'calendrier-maison' ) );
+									?>
+								</div>
+								<p><a class="button" href="<?php echo esc_url( admin_url( 'edit-tags.php?taxonomy=' . PCAL_TAXONOMY . '&post_type=' . PCAL_POST_TYPE ) ); ?>"><?php esc_html_e( 'Gérer les catégories', 'calendrier-maison' ); ?></a></p>
+							</section>
+						</div>
+
+						<div class="pcal-panel" role="tabpanel" id="pcal-panel-import" aria-labelledby="pcal-tab-import" hidden>
+							<?php self::card_open( __( 'Synchronisation', 'calendrier-maison' ) ); ?>
+								<div class="pcal-grid2">
+									<?php
+									self::field( 'sync_interval', __( 'Fréquence de synchro des liens Outlook', 'calendrier-maison' ), function () { self::select( 'sync_interval', PCAL_Sources::intervals() ); } );
+									self::field( 'past_months', __( 'Mois passés importés', 'calendrier-maison' ), function () { self::number( 'past_months', 0, 120, __( 'mois', 'calendrier-maison' ) ); } );
+									self::field( 'future_months', __( 'Mois à venir importés', 'calendrier-maison' ), function () { self::number( 'future_months', 1, 60, __( 'mois', 'calendrier-maison' ) ); }, __( 'Les événements récurrents sont dépliés sur cette période.', 'calendrier-maison' ) );
+									?>
+								</div>
+								<p><a class="button" href="<?php echo esc_url( admin_url( 'edit.php?post_type=' . PCAL_POST_TYPE . '&page=' . PCAL_Admin_Import::PAGE ) ); ?>"><?php esc_html_e( 'Gérer les sources et importer', 'calendrier-maison' ); ?></a></p>
+							</section>
+							<?php self::card_open( __( 'Classement automatique', 'calendrier-maison' ) ); ?>
+								<div class="pcal-grid2">
+									<?php
+									self::field( 'default_category', __( 'Catégorie par défaut', 'calendrier-maison' ), function () use ( $cat_opts ) { self::select( 'default_category', $cat_opts ); }, __( 'Quand aucun mot-clé ne correspond.', 'calendrier-maison' ) );
+									self::field( 'keyword_scope', __( 'Chercher les mots-clés', 'calendrier-maison' ), function () { self::select( 'keyword_scope', array( 'title' => 'Dans le titre', 'title_description' => 'Dans le titre et la description' ) ); } );
+									?>
+								</div>
+								<div class="pcal-field">
+									<label class="pcal-field-label" for="pcal-exclude_keywords"><?php esc_html_e( 'Exclure les événements dont le titre contient', 'calendrier-maison' ); ?></label>
+									<textarea id="pcal-exclude_keywords" name="<?php echo esc_attr( self::field_name( 'exclude_keywords' ) ); ?>" rows="2" placeholder="Annulé, Interne"><?php echo esc_textarea( $s['exclude_keywords'] ); ?></textarea>
+								</div>
+							</section>
+							<?php self::card_open( __( 'Filtres', 'calendrier-maison' ) ); ?>
+								<?php
+								self::toggle( 'skip_busy', __( 'Ignorer les créneaux sans détails', 'calendrier-maison' ), __( '« Provisoire », « Occupé », « Absent »…', 'calendrier-maison' ) );
+								self::toggle( 'skip_private', __( 'Ignorer les événements privés', 'calendrier-maison' ), __( 'Marqués « Privé » dans Outlook', 'calendrier-maison' ) );
+								self::toggle( 'delete_missing', __( 'Retirer ce qui est supprimé dans Outlook', 'calendrier-maison' ), __( 'Mis à la corbeille à la synchro suivante', 'calendrier-maison' ) );
+								self::toggle( 'purge_cache', __( 'Vider le cache du site après un import', 'calendrier-maison' ), __( 'WP Fastest Cache et autres', 'calendrier-maison' ) );
+								?>
+							</section>
+						</div>
+
+						<div class="pcal-panel" role="tabpanel" id="pcal-panel-avance" aria-labelledby="pcal-tab-avance" hidden>
+							<?php self::card_open( __( 'Désinstallation', 'calendrier-maison' ) ); ?>
+								<?php self::toggle( 'delete_on_uninstall', __( "Effacer toutes les données si l'extension est supprimée", 'calendrier-maison' ), __( 'Événements, catégories et réglages. Désactivé = vos données sont conservées.', 'calendrier-maison' ) ); ?>
+							</section>
+						</div>
+					</div>
+
+					<aside class="pcal-preview" aria-label="<?php esc_attr_e( 'Aperçu', 'calendrier-maison' ); ?>">
+						<div class="pcal-preview-head">
+							<h2><?php esc_html_e( 'Aperçu en direct', 'calendrier-maison' ); ?></h2>
+							<span><?php echo esc_html( ucfirst( wp_date( 'F Y' ) ) ); ?></span>
+						</div>
+						<div class="pcal-preview-cal" id="pcal-preview" data-scale="<?php echo esc_attr( (string) ( $sizes[ $s['text_size'] ][1] ?? 1 ) ); ?>">
+							<div class="pcal-pv-wd" aria-hidden="true"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span class="pcal-we">S</span><span class="pcal-we">D</span></div>
+							<div class="pcal-pv-grid">
+								<?php
+								$today = (int) wp_date( 'j' );
+								$plan  = array( 2 => 0, 4 => 1, 9 => 0, 11 => 1, 16 => 0, 18 => 1, 23 => 0 );
+								for ( $i = 1; $i <= 28; $i++ ) {
+									$we  = in_array( $i % 7, array( 6, 0 ), true );
+									$cls = 'pcal-pv-day' . ( $we ? ' pcal-we' : '' ) . ( $i === min( $today, 28 ) ? ' is-today' : '' );
+									echo '<div class="' . esc_attr( $cls ) . '"><span class="pcal-pv-n">' . (int) $i . '</span>';
+									if ( isset( $plan[ $i ] ) ) {
+										$c = $cats[ $plan[ $i ] % count( $cats ) ];
+										echo '<span class="pcal-pv-ev" style="background:' . esc_attr( $c[1] ) . ';color:' . esc_attr( $c[2] ) . '">' . esc_html( $c[0] ) . '</span>';
+									}
+									if ( 13 === $i ) {
+										echo '<span class="pcal-pv-ev pcal-pv-nocat">' . esc_html__( 'Sans catégorie', 'calendrier-maison' ) . '</span>';
+									}
+									echo '</div>';
+								}
+								?>
+							</div>
+							<div class="pcal-pv-legend">
+								<?php foreach ( $cats as $c ) : ?>
+									<span><i style="background:<?php echo esc_attr( $c[1] ); ?>"></i><?php echo esc_html( $c[0] ); ?></span>
+								<?php endforeach; ?>
+							</div>
+						</div>
+						<p class="pcal-preview-note"><?php esc_html_e( "L'aperçu suit vos réglages avant l'enregistrement.", 'calendrier-maison' ); ?></p>
+					</aside>
+				</div>
 			</form>
 
-			<h2><?php esc_html_e( 'Outils', 'calendrier-maison' ); ?></h2>
-			<div class="pcal-card">
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-block;margin-right:12px">
-					<?php wp_nonce_field( 'pcal_tool' ); ?>
-					<input type="hidden" name="action" value="pcal_tool">
-					<input type="hidden" name="tool" value="recategorize">
-					<?php submit_button( __( 'Réappliquer les mots-clés à tous les événements', 'calendrier-maison' ), 'secondary', 'submit', false ); ?>
-				</form>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-block;margin-right:12px">
-					<?php wp_nonce_field( 'pcal_tool' ); ?>
-					<input type="hidden" name="action" value="pcal_tool">
-					<input type="hidden" name="tool" value="cleanup_busy">
-					<?php submit_button( __( 'Retirer les « Provisoire » / « Occupé »', 'calendrier-maison' ), 'secondary', 'submit', false ); ?>
-				</form>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-block" onsubmit="return confirm('<?php echo esc_js( __( 'Mettre à la corbeille tous les événements importés (hors événements protégés) ?', 'calendrier-maison' ) ); ?>');">
-					<?php wp_nonce_field( 'pcal_tool' ); ?>
-					<input type="hidden" name="action" value="pcal_tool">
-					<input type="hidden" name="tool" value="trash_imported">
-					<?php submit_button( __( 'Mettre à la corbeille les événements importés', 'calendrier-maison' ), 'delete', 'submit', false ); ?>
-				</form>
-				<p class="description"><?php esc_html_e( "« Réappliquer les mots-clés » recalcule les catégories de tous les événements non protégés, utile après avoir ajouté un mot-clé.", 'calendrier-maison' ); ?></p>
+			<div class="pcal-panel pcal-tools-panel" role="tabpanel" id="pcal-panel-outils" aria-labelledby="pcal-tab-outils" hidden>
+				<section class="pcal-card2">
+					<h2><?php esc_html_e( 'Outils', 'calendrier-maison' ); ?></h2>
+					<div class="pcal-tool">
+						<div><strong><?php esc_html_e( 'Réappliquer les mots-clés', 'calendrier-maison' ); ?></strong><p><?php esc_html_e( 'Recalcule la catégorie de tous les événements non protégés, après avoir ajouté un mot-clé.', 'calendrier-maison' ); ?></p></div>
+						<?php self::tool_button( 'recategorize', __( 'Lancer', 'calendrier-maison' ) ); ?>
+					</div>
+					<div class="pcal-tool">
+						<div><strong><?php esc_html_e( 'Retirer les « Provisoire » / « Occupé »', 'calendrier-maison' ); ?></strong><p><?php esc_html_e( 'Met à la corbeille les créneaux sans détails déjà importés.', 'calendrier-maison' ); ?></p></div>
+						<?php self::tool_button( 'cleanup_busy', __( 'Nettoyer', 'calendrier-maison' ) ); ?>
+					</div>
+					<div class="pcal-tool pcal-tool-danger">
+						<div><strong><?php esc_html_e( 'Mettre à la corbeille les événements importés', 'calendrier-maison' ); ?></strong><p><?php esc_html_e( 'Les événements protégés sont gardés. Un nouvel import les fait revenir.', 'calendrier-maison' ); ?></p></div>
+						<?php self::tool_button( 'trash_imported', __( 'Mettre à la corbeille', 'calendrier-maison' ), 'button pcal-btn-danger', __( 'Mettre à la corbeille tous les événements importés (hors événements protégés) ?', 'calendrier-maison' ) ); ?>
+					</div>
+				</section>
 			</div>
 		</div>
 		<?php
@@ -368,7 +539,7 @@ class PCAL_Settings {
 			$msg = sprintf( _n( '%d événement mis à la corbeille.', '%d événements mis à la corbeille.', $n, 'calendrier-maison' ), $n );
 		}
 		set_transient( 'pcal_tool_notice_' . get_current_user_id(), $msg, 60 );
-		wp_safe_redirect( admin_url( 'edit.php?post_type=' . PCAL_POST_TYPE . '&page=' . self::PAGE ) );
+		wp_safe_redirect( admin_url( 'edit.php?post_type=' . PCAL_POST_TYPE . '&page=' . self::PAGE . '#outils' ) );
 		exit;
 	}
 

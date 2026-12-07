@@ -42,7 +42,13 @@ Outlook sur le web › Paramètres › Calendrier › Calendriers partagés › 
 
 `[pcal_calendrier]` est un alias si un autre plugin utilise déjà `[calendrier]`.
 
+## Assistant de configuration
+
+À la première activation, un assistant en 4 étapes s'ouvre : catégories, source Outlook (lien ou fichier), apparence, intégration dans Elementor. Il reste accessible dans PluginCalendar › Assistant.
+
 ## Réglages (PluginCalendar › Réglages)
+
+Réglages rangés en onglets (Affichage, Couleurs, Import et synchro, Avancé, Outils) avec un aperçu du calendrier qui suit les modifications avant l'enregistrement.
 
 Vue par défaut, premier jour de la semaine, format des heures, couleurs (sans catégorie, accent), plage horaire de la vue semaine, week-ends, légende, bouton « Ajouter à mon agenda », pages publiques par événement, seuil de l'affichage mobile, couleur des points mobiles, période importée (mois passés / à venir), fréquence de synchro, catégorie par défaut, portée des mots-clés, mots à exclure, événements privés ignorés, corbeille des événements supprimés dans Outlook, vidage du cache, suppression des données à la désinstallation.
 
@@ -63,7 +69,7 @@ Sur un WordPress **de test** (le script crée et supprime des événements) :
 php tests/run-tests.php /chemin/vers/wordpress
 ```
 
-46 vérifications : règles de récurrence, mots-clés, fuseaux Outlook, doublons, mises à jour, protection, corbeille, API et shortcodes.
+53 vérifications : règles de récurrence, mots-clés, fuseaux Outlook, doublons, mises à jour, protection, corbeille, API et shortcodes.
 
 ## Structure
 

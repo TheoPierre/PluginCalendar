@@ -32,6 +32,11 @@ class PCAL_Admin_Import {
 
 	private static function redirect_with( $notice ) {
 		set_transient( 'pcal_import_notice_' . get_current_user_id(), $notice, 120 );
+		// Depuis l'assistant : on y revient (étape suivante si tout s'est bien passé).
+		if ( isset( $_POST['pcal_back'] ) && 'setup' === $_POST['pcal_back'] ) { // phpcs:ignore WordPress.Security.NonceVerification -- nonce déjà vérifié par l'appelant.
+			wp_safe_redirect( PCAL_Setup::url( 'error' === $notice[0] ? 2 : 3 ) );
+			exit;
+		}
 		wp_safe_redirect( self::page_url() );
 		exit;
 	}

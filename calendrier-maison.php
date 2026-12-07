@@ -32,6 +32,7 @@ require_once PCAL_DIR . 'includes/class-pcal-event-admin.php';
 require_once PCAL_DIR . 'includes/class-pcal-importer.php';
 require_once PCAL_DIR . 'includes/class-pcal-sources.php';
 require_once PCAL_DIR . 'includes/class-pcal-admin-import.php';
+require_once PCAL_DIR . 'includes/class-pcal-setup.php';
 require_once PCAL_DIR . 'includes/class-pcal-rest.php';
 require_once PCAL_DIR . 'includes/class-pcal-shortcodes.php';
 
@@ -41,6 +42,7 @@ PCAL_Categories::init();
 PCAL_Event_Admin::init();
 PCAL_Sources::init();
 PCAL_Admin_Import::init();
+PCAL_Setup::init();
 PCAL_REST::init();
 PCAL_Shortcodes::init();
 
@@ -54,6 +56,9 @@ function pcal_activate() {
 	PCAL_Post_Types::register();
 	flush_rewrite_rules();
 	PCAL_Sources::reschedule();
+	if ( ! get_option( 'pcal_setup_done' ) ) {
+		update_option( 'pcal_setup_redirect', 1 );
+	}
 }
 
 /**
