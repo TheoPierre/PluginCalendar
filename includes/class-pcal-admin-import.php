@@ -279,6 +279,19 @@ class PCAL_Admin_Import {
 
 			<div class="pcal-card">
 				<h2><?php esc_html_e( '2. Importer un fichier .ics', 'calendrier-maison' ); ?></h2>
+				<details class="pcal-tuto" open>
+					<summary><?php esc_html_e( 'Comment créer le fichier depuis Outlook classique', 'calendrier-maison' ); ?></summary>
+					<ol>
+						<li><?php echo wp_kses( __( 'Ouvrez Outlook et allez dans <strong>Calendrier</strong>, puis sélectionnez le calendrier à exporter.', 'calendrier-maison' ), array( 'strong' => array() ) ); ?></li>
+						<li><?php echo wp_kses( __( 'Menu <strong>Fichier › Enregistrer le calendrier</strong>.', 'calendrier-maison' ), array( 'strong' => array() ) ); ?></li>
+						<li><?php echo wp_kses( __( 'Cliquez sur <strong>Autres options</strong>.', 'calendrier-maison' ), array( 'strong' => array() ) ); ?></li>
+						<li><?php echo wp_kses( __( 'Dans « Détails », choisissez <strong>Détails limités</strong> (titres et horaires, sans les informations privées).', 'calendrier-maison' ), array( 'strong' => array() ) ); ?></li>
+						<li><?php echo wp_kses( __( 'Dans « Plage de dates », choisissez la <strong>période</strong> à exporter, puis <strong>OK</strong>.', 'calendrier-maison' ), array( 'strong' => array() ) ); ?></li>
+						<li><?php echo wp_kses( __( '<strong>Enregistrez</strong> le fichier .ics sur votre ordinateur.', 'calendrier-maison' ), array( 'strong' => array() ) ); ?></li>
+						<li><?php echo wp_kses( __( 'Revenez ici, choisissez le fichier et cliquez sur <strong>Importer</strong>. Vous pouvez réimporter un nouveau fichier à tout moment : les événements existants sont mis à jour, sans doublons.', 'calendrier-maison' ), array( 'strong' => array() ) ); ?></li>
+					</ol>
+					<p class="description"><?php esc_html_e( 'Les créneaux qu\'Outlook exporte sans détails (« Provisoire », « Occupé »…) sont ignorés automatiquement (réglable dans Réglages).', 'calendrier-maison' ); ?></p>
+				</details>
 				<form method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 					<?php wp_nonce_field( 'pcal_import_file' ); ?>
 					<input type="hidden" name="action" value="pcal_import_file">

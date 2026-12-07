@@ -101,7 +101,7 @@ foreach ( array( 'Formation' => array( '#dde1e4', 'FR', 1 ), 'Pratique libre' =>
 $ics = file_get_contents( __DIR__ . '/fixtures/outlook-sample.ics' );
 $res = PCAL_Importer::import( $ics, 'url-test' );
 check( 'Import sans erreur', is_array( $res ), is_wp_error( $res ) ? $res->get_error_message() : '' );
-check( '27 occurrences créées', 27 === $res['created'], wp_json_encode( $res ) );
+check( '28 occurrences créées', 28 === $res['created'], wp_json_encode( $res ) );
 
 $find = function ( $key ) {
 	$ids = get_posts( array( 'post_type' => PCAL_POST_TYPE, 'post_status' => 'any', 'meta_key' => '_pcal_key', 'meta_value' => $key, 'fields' => 'ids' ) );
@@ -137,6 +137,7 @@ $allday = $find( 'ALLDAY-MULTI' );
 check( 'Journée entière sur plusieurs jours', get_post_meta( $allday, '_pcal_all_day', true ) && '2026-12-24 00:00' === $fmt( $allday ) && '2027-01-03 00:00' === $fmt( $allday, '_pcal_end' ) );
 check( 'Privé ignoré', ! $find( 'PRIVATE-1' ) );
 check( 'Annulé ignoré', ! $find( 'CANCELLED-1' ) );
+check( '« Provisoire » (créneau sans détails) ignoré', ! $find( 'PROVISOIRE-1' ) );
 check( 'Hors période ignoré', ! $find( 'FAR-PAST' ) );
 $utc = $find( 'UTC-1' );
 check( 'Heure UTC convertie + ligne repliée', '2026-12-03 13:00' === $fmt( $utc ) && false !== strpos( get_post_field( 'post_content', $utc ), 'plusieurs lignes' ) );
@@ -144,7 +145,7 @@ check( '« FR-WordPress-AS » classé Formation', array( 'Formation' ) === $cat_
 
 echo "Réimport et doublons\n";
 $res = PCAL_Importer::import( $ics, 'url-test' );
-check( 'Réimport identique : 0 créé, 27 inchangés', 0 === $res['created'] && 27 === $res['unchanged'], wp_json_encode( $res ) );
+check( 'Réimport identique : 0 créé, 28 inchangés', 0 === $res['created'] && 28 === $res['unchanged'], wp_json_encode( $res ) );
 
 $ics2 = str_replace( 'SUMMARY:FR - Excel Fonctions avancées - AS (6h)', 'SUMMARY:FR - Excel Fonctions avancées - AS (7h)', $ics );
 $res  = PCAL_Importer::import( $ics2, 'url-test' );
@@ -170,6 +171,21 @@ check( 'Supprimé à la main : pas recréé', 'trash' === get_post_status( $alld
 // Fichier importé puis même calendrier en URL : pas de doublon.
 $res = PCAL_Importer::import( $ics3, 'file' );
 check( 'Même calendrier par fichier : aucun doublon', 0 === $res['created'], wp_json_encode( $res ) );
+
+echo "Créneaux « Provisoire » déjà importés\n";
+$opts              = PCAL_Settings::get();
+$opts['skip_busy'] = 0;
+update_option( PCAL_Settings::OPTION, $opts );
+PCAL_Settings::flush_cache();
+PCAL_Importer::import( $ics3, 'file' );
+$prov = $find( 'PROVISOIRE-1' );
+check( 'Option désactivée : « Provisoire » importé', $prov && 'publish' === get_post_status( $prov ) );
+$opts['skip_busy'] = 1;
+update_option( PCAL_Settings::OPTION, $opts );
+PCAL_Settings::flush_cache();
+$res = PCAL_Importer::import( $ics3, 'file' );
+check( 'Option réactivée : « Provisoire » retiré au réimport', 'trash' === get_post_status( $prov ) && 1 === $res['deleted'], wp_json_encode( $res ) );
+check( 'Libellés reconnus', PCAL_Importer::is_busy_label( pcal_normalize_text( 'Occupé' ) ) && PCAL_Importer::is_busy_label( pcal_normalize_text( 'Absent du bureau' ) ) && ! PCAL_Importer::is_busy_label( pcal_normalize_text( 'Provisoire : réunion budget' ) ) );
 
 echo "REST\n";
 $req = new WP_REST_Request( 'GET', '/pcal/v1/events' );

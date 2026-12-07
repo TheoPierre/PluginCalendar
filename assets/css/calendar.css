@@ -168,8 +168,20 @@
 .pcal-ev-time { font-size: 10.5px; opacity: .8; line-height: 1.3; }
 .pcal-ev-title { font-size: 12px; line-height: 1.3; word-break: break-word; }
 
-.pcal-calendar .fc .fc-timegrid-event { border: 0; border-radius: 2px; padding: 3px 5px; cursor: pointer; }
-.pcal-calendar .fc .fc-timegrid-slot { height: 2.4em; }
+.pcal-calendar .fc .fc-timegrid-event { border: 0; border-radius: 2px; padding: 3px 5px; cursor: pointer; overflow: hidden; }
+.pcal-calendar .fc .fc-timegrid-event .fc-event-main { overflow: hidden; height: 100%; }
+.pcal-calendar .fc .fc-timegrid-slot { height: 3em; }
+/* Vue semaine : le titre reste dans sa case, coupé avec « … » s'il est trop long (titre complet au survol et dans la popup). */
+.pcal-calendar .fc-timegrid-event .pcal-ev-title {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	overflow: hidden;
+	font-size: 11.5px;
+	line-height: 1.25;
+}
+.pcal-calendar .fc-timegrid-event-short .pcal-ev-title { -webkit-line-clamp: 1; }
+.pcal-calendar .fc-timegrid-event .pcal-ev-time { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pcal-calendar .fc .fc-timegrid-slot-label-cushion { font-size: 11px; color: #6b7280; }
 
 .pcal-calendar .fc .fc-list { border-color: var(--pcal-border); }

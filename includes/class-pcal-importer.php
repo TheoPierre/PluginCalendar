@@ -15,6 +15,15 @@ class PCAL_Importer {
 	const LOCK = 'pcal_import_lock';
 
 	/**
+	 * Titres qu'Outlook met à la place du vrai titre quand il n'exporte que la disponibilité
+	 * (événement privé, invitation non acceptée, export « disponibilité uniquement »…).
+	 */
+	const BUSY_LABELS = array( 'provisoire', 'occupe', 'libre', 'absent', 'absent du bureau', 'travaille ailleurs', 'ailleurs', 'tentative', 'busy', 'free', 'out of office', 'away', 'working elsewhere' );
+
+	/** @var string[] Clés des occurrences ignorées lors du dernier dépliage. */
+	private static $excluded_keys = array();
+
+	/**
 	 * Importe un contenu ICS.
 	 *
 	 * @param string $content   Contenu du fichier.
@@ -167,6 +176,9 @@ class PCAL_Importer {
 			return true;
 		}
 		$title = pcal_normalize_text( $e['title'] );
+		if ( $s['skip_busy'] && self::is_busy_label( $title ) ) {
+			return true;
+		}
 		foreach ( pcal_parse_keywords( $s['exclude_keywords'] ) as $kw ) {
 			if ( pcal_keyword_matches( $kw, $title ) ) {
 				return true;
@@ -176,13 +188,22 @@ class PCAL_Importer {
 	}
 
 	/**
+	 * Vrai si le titre n'est qu'un statut de disponibilité Outlook (« Provisoire », « Occupé »…).
+	 */
+	public static function is_busy_label( $normalized_title ) {
+		$t = trim( preg_replace( '/[\s\p{P}]+/u', ' ', (string) $normalized_title ) );
+		return '' === $t || in_array( $t, self::BUSY_LABELS, true );
+	}
+
+	/**
 	 * Déplie les récurrences, applique les exceptions et renvoie les occurrences indexées par clé.
 	 *
 	 * @return array<string,array>
 	 */
 	public static function build_occurrences( array $vevents, DateTimeZone $tz, DateTimeImmutable $from, DateTimeImmutable $to ) {
-		$masters   = array();
-		$overrides = array();
+		$masters             = array();
+		$overrides           = array();
+		self::$excluded_keys = array();
 
 		foreach ( $vevents as $ev ) {
 			$e = self::normalize( $ev, $tz );
@@ -202,7 +223,9 @@ class PCAL_Importer {
 		$out = array();
 		foreach ( $masters as $uid => $m ) {
 			if ( '' === $m['rrule'] && ! $m['rdates'] ) {
-				if ( ! self::is_excluded( $m ) && $m['end'] >= $from && $m['start'] <= $to ) {
+				if ( self::is_excluded( $m ) ) {
+					self::$excluded_keys[] = $uid;
+				} elseif ( $m['end'] >= $from && $m['start'] <= $to ) {
 					$out[ $uid ] = $m;
 				}
 				continue;
@@ -245,7 +268,11 @@ class PCAL_Importer {
 					$occ['start'] = $occ_start;
 					$occ['end']   = $occ_start->add( $duration );
 				}
-				if ( self::is_excluded( $occ ) || $occ['end'] < $from ) {
+				if ( self::is_excluded( $occ ) ) {
+					self::$excluded_keys[] = $key;
+					continue;
+				}
+				if ( $occ['end'] < $from ) {
 					continue;
 				}
 				$out[ $key ] = $occ;
@@ -255,7 +282,9 @@ class PCAL_Importer {
 		// Occurrences modifiées dont l'original est hors fenêtre ou sans maître dans le fichier.
 		foreach ( $overrides as $uid => $list ) {
 			foreach ( $list as $oid => $occ ) {
-				if ( ! self::is_excluded( $occ ) && $occ['end'] >= $from && $occ['start'] <= $to ) {
+				if ( self::is_excluded( $occ ) ) {
+					self::$excluded_keys[] = $uid . '|' . $oid;
+				} elseif ( $occ['end'] >= $from && $occ['start'] <= $to ) {
 					$out[ $uid . '|' . $oid ] = $occ;
 				}
 			}
@@ -403,6 +432,21 @@ class PCAL_Importer {
 
 		if ( $args['delete_missing'] ) {
 			$res['deleted'] = self::trash_missing( array_keys( $occurrences ), $source_id, $from, $to );
+		}
+
+		// Événements déjà importés qui sont maintenant ignorés (annulés, « Provisoire », privés, exclus).
+		foreach ( array_unique( self::$excluded_keys ) as $key ) {
+			if ( ! isset( $existing[ $key ] ) || 'trash' === $existing[ $key ][1] ) {
+				continue;
+			}
+			$post_id = $existing[ $key ][0];
+			if ( get_post_meta( $post_id, '_pcal_locked', true ) ) {
+				continue;
+			}
+			update_post_meta( $post_id, '_pcal_trashed_by_sync', 1 );
+			if ( wp_trash_post( $post_id ) ) {
+				++$res['deleted'];
+			}
 		}
 
 		add_action( 'save_post_' . PCAL_POST_TYPE, 'pcal_bump_cache_version' );

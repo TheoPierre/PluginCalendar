@@ -54,6 +54,7 @@ class PCAL_Settings {
 			'sync_interval'      => 'hourly',
 			'delete_missing'     => 1,
 			'skip_private'       => 1,
+			'skip_busy'          => 1,
 			'exclude_keywords'   => '',
 			'keyword_scope'      => 'title',
 			'default_category'   => 0,
@@ -120,7 +121,7 @@ class PCAL_Settings {
 		$out['keyword_scope']      = in_array( $in['keyword_scope'] ?? '', array( 'title', 'title_description' ), true ) ? $in['keyword_scope'] : $d['keyword_scope'];
 		$out['default_category']   = absint( $in['default_category'] ?? 0 );
 
-		foreach ( array( 'show_weekends', 'show_legend', 'show_filters', 'popup_ics_button', 'public_pages', 'delete_missing', 'skip_private', 'purge_cache', 'delete_on_uninstall' ) as $key ) {
+		foreach ( array( 'show_weekends', 'show_legend', 'show_filters', 'popup_ics_button', 'public_pages', 'delete_missing', 'skip_private', 'skip_busy', 'purge_cache', 'delete_on_uninstall' ) as $key ) {
 			$out[ $key ] = empty( $in[ $key ] ) ? 0 : 1;
 		}
 
@@ -269,6 +270,7 @@ class PCAL_Settings {
 					<tr><th><?php esc_html_e( 'Options', 'calendrier-maison' ); ?></th><td>
 						<?php self::checkbox( 'delete_missing', __( 'Mettre à la corbeille les événements supprimés dans Outlook (synchro par URL)', 'calendrier-maison' ) ); ?><br>
 						<?php self::checkbox( 'skip_private', __( 'Ignorer les événements marqués « Privé » dans Outlook', 'calendrier-maison' ) ); ?><br>
+						<?php self::checkbox( 'skip_busy', __( 'Ignorer les créneaux sans détails (titre « Provisoire », « Occupé », « Absent »…)', 'calendrier-maison' ) ); ?><br>
 						<?php self::checkbox( 'purge_cache', __( 'Vider le cache du site (WP Fastest Cache…) quand un import change des événements', 'calendrier-maison' ) ); ?>
 					</td></tr>
 				</table>
