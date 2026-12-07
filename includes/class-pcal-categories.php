@@ -165,7 +165,7 @@ class PCAL_Categories {
 	 * @param string[] $ics_categories Catégories Outlook (CATEGORIES).
 	 * @return int[]
 	 */
-	public static function detect( $title, $description, array $ics_categories, array $matchers = null ) {
+	public static function detect( $title, $description, array $ics_categories, ?array $matchers = null ) {
 		$matchers = null === $matchers ? self::matchers() : $matchers;
 		$scope    = PCAL_Settings::get()['keyword_scope'];
 		$haystack = pcal_normalize_text( $title . ( 'title_description' === $scope ? ' ' . $description : '' ) );
