@@ -57,7 +57,7 @@ class PCAL_REST {
 		if ( $end > $start->modify( '+400 days' ) ) {
 			$end = $start->modify( '+400 days' );
 		}
-		$cats = array_filter( array_map( 'sanitize_title', explode( ',', (string) $request['categories'] ) ) );
+		$cats = array_slice( array_filter( array_map( 'sanitize_title', explode( ',', (string) $request['categories'] ) ) ), 0, 20 );
 
 		$events   = self::query( $start->getTimestamp(), $end->getTimestamp(), $cats );
 		$response = rest_ensure_response( $events );
@@ -71,7 +71,9 @@ class PCAL_REST {
 	public static function query( $from, $to, array $category_slugs = array(), $limit = 2000 ) {
 		sort( $category_slugs );
 		$cache_key = 'pcal_ev_' . md5( wp_json_encode( array( pcal_cache_version(), $from, $to, $category_slugs, $limit ) ) );
-		$cached    = get_transient( $cache_key );
+		// Cache objet (Redis/Memcached si présent) plutôt que des transients : une requête publique
+		// avec des dates au hasard ne peut pas remplir la base de données.
+		$cached = wp_cache_get( $cache_key, 'pcal' );
 		if ( false !== $cached ) {
 			return $cached;
 		}
@@ -79,6 +81,7 @@ class PCAL_REST {
 		$args = array(
 			'post_type'              => PCAL_POST_TYPE,
 			'post_status'            => 'publish',
+			'has_password'           => false,
 			'posts_per_page'         => $limit,
 			'no_found_rows'          => true,
 			'update_post_term_cache' => true,
@@ -110,7 +113,7 @@ class PCAL_REST {
 			}
 			$out[] = pcal_get_event_data( $post );
 		}
-		set_transient( $cache_key, $out, 12 * HOUR_IN_SECONDS );
+		wp_cache_set( $cache_key, $out, 'pcal', HOUR_IN_SECONDS );
 		return $out;
 	}
 }

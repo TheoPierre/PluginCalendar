@@ -143,9 +143,9 @@ class PCAL_Importer {
 
 		return array(
 			'uid'         => PCAL_ICS_Parser::text( $ev, 'UID' ),
-			'title'       => PCAL_ICS_Parser::text( $ev, 'SUMMARY' ),
+			'title'       => trim( wp_strip_all_tags( PCAL_ICS_Parser::text( $ev, 'SUMMARY' ) ) ), // Jamais de HTML dans un titre importé.
 			'description' => PCAL_ICS_Parser::text( $ev, 'DESCRIPTION' ),
-			'location'    => PCAL_ICS_Parser::text( $ev, 'LOCATION' ),
+			'location'    => trim( wp_strip_all_tags( PCAL_ICS_Parser::text( $ev, 'LOCATION' ) ) ),
 			'url'         => PCAL_ICS_Parser::text( $ev, 'URL' ),
 			'status'      => strtoupper( PCAL_ICS_Parser::text( $ev, 'STATUS' ) ),
 			'class'       => strtoupper( PCAL_ICS_Parser::text( $ev, 'CLASS' ) ),

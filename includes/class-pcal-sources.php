@@ -129,6 +129,7 @@ class PCAL_Sources {
 			$url,
 			array(
 				'timeout'     => 30,
+				'limit_response_size' => 20 * MB_IN_BYTES, // Protège la mémoire du serveur.
 				'redirection' => 5,
 				'user-agent'  => 'Calendrier-Maison/' . PCAL_VERSION . '; ' . home_url(),
 				'headers'     => array( 'Accept' => 'text/calendar, */*' ),

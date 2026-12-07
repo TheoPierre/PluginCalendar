@@ -168,7 +168,7 @@ function pcal_get_event_data( $post ) {
 			'description' => $description,
 			'categories'  => $categories,
 			'permalink'   => $settings['public_pages'] ? get_permalink( $post ) : '',
-			'uid'         => (string) get_post_meta( $post->ID, '_pcal_uid', true ),
+			'uid'         => md5( (string) get_post_meta( $post->ID, '_pcal_key', true ) . '|' . $post->ID ) . '@' . wp_parse_url( home_url(), PHP_URL_HOST ), // Identifiant Outlook non exposé.
 		),
 	);
 }
