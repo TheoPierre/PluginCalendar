@@ -21,6 +21,18 @@
 			});
 		}
 
+		/* ---------- Page Importer : zone de dépôt du fichier ---------- */
+		$('.pcal-drop').each(function () {
+			var $drop = $(this), $input = $drop.find('input[type=file]'), $name = $drop.find('.pcal-drop-name');
+			$input.on('change', function () {
+				var f = this.files && this.files[0];
+				$name.text(f ? f.name : $name.data('empty'));
+				$drop.toggleClass('has-file', !!f);
+			});
+			$drop.on('dragenter dragover', function () { $drop.addClass('is-over'); })
+				.on('dragleave drop', function () { $drop.removeClass('is-over'); });
+		});
+
 		/* ---------- Onglets ---------- */
 		var $tabs = $('.pcal-tabs [role=tab]');
 		function showTab(id, focus) {

@@ -33,6 +33,12 @@ Extension WordPress faite maison pour remplacer *The Events Calendar* : elle imp
 
 Outlook sur le web › Paramètres › Calendrier › Calendriers partagés › **Publier un calendrier** › choisissez le calendrier et « Peut afficher tous les détails » › Publier › copiez le **lien ICS**. Les liens `webcal://` sont acceptés.
 
+## Mises à jour
+
+À partir de la 1.2.0, le plugin vérifie toutes les 6 heures la dernière *release* publiée sur ce dépôt GitHub. Quand une version plus récente existe, WordPress la propose dans **Extensions** et **Tableau de bord › Mises à jour**, comme un plugin officiel : un clic sur « Mettre à jour » suffit. Les événements, catégories, sources et réglages sont conservés. Vous pouvez aussi activer les mises à jour automatiques sur la ligne du plugin, ou forcer une vérification avec le lien « Vérifier les mises à jour ».
+
+Pour publier une version : augmenter `Version` et `PCAL_VERSION` dans `calendrier-maison.php`, puis fusionner sur `main`. Le workflow `.github/workflows/release.yml` crée alors la release `vX.Y.Z` avec `plugincalendar.zip` attaché.
+
 ## Options du shortcode
 
 ```

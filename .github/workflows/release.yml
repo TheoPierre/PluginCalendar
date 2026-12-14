@@ -1,0 +1,46 @@
+# Publie une release GitHub quand la version du plugin change sur main.
+# Les sites WordPress équipés de PluginCalendar ≥ 1.2.0 la proposent ensuite en mise à jour.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [calendrier-maison.php]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lire la version
+        id: v
+        run: |
+          V=$(sed -n 's/^ \* Version: *\([0-9.]*\).*/\1/p' calendrier-maison.php)
+          C=$(sed -n "s/^define( 'PCAL_VERSION', '\([0-9.]*\)' );/\1/p" calendrier-maison.php)
+          if [ -z "$V" ] || [ "$V" != "$C" ]; then echo "Version incohérente : en-tête '$V', PCAL_VERSION '$C'"; exit 1; fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+
+      - name: Vérifier que la release n'existe pas déjà
+        id: exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ steps.v.outputs.version }}" >/dev/null 2>&1; then echo "skip=1" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Construire le zip
+        if: steps.exists.outputs.skip != '1'
+        run: bash bin/build-zip.sh "$PWD/plugincalendar.zip"
+
+      - name: Publier la release
+        if: steps.exists.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.v.outputs.version }}" plugincalendar.zip \
+            --title "PluginCalendar ${{ steps.v.outputs.version }}" \
+            --generate-notes --target "${{ github.sha }}"

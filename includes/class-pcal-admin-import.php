@@ -167,6 +167,20 @@ class PCAL_Admin_Import {
 		);
 	}
 
+	/** Formulaire POST vers admin-post.php pour une action sur une source. */
+	private static function source_button( $id, $do, $label, $class = 'button' ) {
+		$confirm = 'delete' === $do ? ' onsubmit="return confirm(\'' . esc_js( __( 'Supprimer cette source ? Les événements déjà importés restent en place.', 'calendrier-maison' ) ) . '\');"' : '';
+		?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"<?php echo $confirm; // phpcs:ignore WordPress.Security.EscapeOutput -- construit ci-dessus avec esc_js(). ?>>
+			<?php wp_nonce_field( 'pcal_source' ); ?>
+			<input type="hidden" name="action" value="pcal_source">
+			<input type="hidden" name="do" value="<?php echo esc_attr( $do ); ?>">
+			<input type="hidden" name="source" value="<?php echo esc_attr( $id ); ?>">
+			<button type="submit" class="<?php echo esc_attr( $class ); ?>"><?php echo esc_html( $label ); ?></button>
+		</form>
+		<?php
+	}
+
 	public static function render() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
@@ -176,136 +190,212 @@ class PCAL_Admin_Import {
 		if ( $notice ) {
 			delete_transient( $notice_key );
 		}
-		$sources = PCAL_Sources::all();
-		$next    = wp_next_scheduled( PCAL_Sources::CRON_HOOK );
-		$s       = PCAL_Settings::get();
+		$sources   = PCAL_Sources::all();
+		$next      = wp_next_scheduled( PCAL_Sources::CRON_HOOK );
+		$s         = PCAL_Settings::get();
+		$intervals = PCAL_Sources::intervals();
+		$counts    = wp_count_posts( PCAL_POST_TYPE );
+		$total     = (int) ( $counts->publish ?? 0 ) + (int) ( $counts->future ?? 0 ) + (int) ( $counts->draft ?? 0 ) + (int) ( $counts->private ?? 0 );
+		$strong    = array( 'strong' => array() );
 		?>
-		<div class="wrap pcal-admin">
-			<h1><?php esc_html_e( 'Importer des événements', 'calendrier-maison' ); ?></h1>
+		<div class="wrap pcal-settings pcal-import" style="--pcal-admin-accent:<?php echo esc_attr( $s['accent_color'] ); ?>">
+			<h1 class="screen-reader-text"><?php esc_html_e( 'Importer des événements', 'calendrier-maison' ); ?></h1>
+			<hr class="wp-header-end" hidden>
+
+			<header class="pcal-header">
+				<div class="pcal-brand">
+					<span class="pcal-logo" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17"/></svg></span>
+					<div>
+						<p class="pcal-brand-name">PluginCalendar</p>
+						<p class="pcal-brand-sub"><?php esc_html_e( 'Importer des événements', 'calendrier-maison' ); ?></p>
+					</div>
+				</div>
+				<div class="pcal-header-actions">
+					<a class="pcal-link" href="<?php echo esc_url( admin_url( 'edit.php?post_type=' . PCAL_POST_TYPE ) ); ?>"><?php esc_html_e( 'Voir les événements', 'calendrier-maison' ); ?></a>
+					<a class="pcal-link" href="<?php echo esc_url( admin_url( 'edit.php?post_type=' . PCAL_POST_TYPE . '&page=' . PCAL_Settings::PAGE ) ); ?>"><?php esc_html_e( 'Réglages', 'calendrier-maison' ); ?></a>
+				</div>
+			</header>
 
 			<?php if ( $notice ) : ?>
-				<div class="notice notice-<?php echo esc_attr( $notice[0] ); ?> is-dismissible"><p><?php echo esc_html( $notice[1] ); ?></p></div>
+				<div class="notice notice-<?php echo esc_attr( $notice[0] ); ?> is-dismissible inline pcal-import-notice"><p><?php echo esc_html( $notice[1] ); ?></p></div>
 			<?php endif; ?>
 
-			<p class="description">
-				<?php
-				printf(
-					/* translators: 1: mois passés, 2: mois futurs */
-					esc_html__( "Les doublons sont détectés grâce à l'identifiant unique (UID) de chaque événement Outlook : un réimport met à jour les événements existants au lieu de les dupliquer. Période importée : %1\$d mois passés à %2\$d mois à venir (modifiable dans Réglages).", 'calendrier-maison' ),
-					(int) $s['past_months'],
-					(int) $s['future_months']
-				);
-				?>
-			</p>
-
-			<div class="pcal-card">
-				<h2><?php esc_html_e( '1. Synchroniser une URL Outlook (recommandé)', 'calendrier-maison' ); ?></h2>
-				<p><?php esc_html_e( "Dans Outlook sur le web : Paramètres › Calendrier › Calendriers partagés › Publier un calendrier › choisir le calendrier et « Peut afficher tous les détails » › Publier, puis copiez le lien ICS.", 'calendrier-maison' ); ?></p>
-
-				<?php if ( $sources ) : ?>
-					<table class="widefat striped pcal-sources">
-						<thead><tr>
-							<th><?php esc_html_e( 'Nom', 'calendrier-maison' ); ?></th>
-							<th><?php esc_html_e( 'Catégorie par défaut', 'calendrier-maison' ); ?></th>
-							<th><?php esc_html_e( 'Dernière synchro', 'calendrier-maison' ); ?></th>
-							<th><?php esc_html_e( 'Actions', 'calendrier-maison' ); ?></th>
-						</tr></thead>
-						<tbody>
-						<?php foreach ( $sources as $id => $src ) : ?>
-							<tr>
-								<td>
-									<strong><?php echo esc_html( $src['name'] ); ?></strong>
-									<?php if ( empty( $src['active'] ) ) : ?><em>(<?php esc_html_e( 'en pause', 'calendrier-maison' ); ?>)</em><?php endif; ?>
-									<br><code class="pcal-url" title="<?php echo esc_attr( $src['url'] ); ?>"><?php echo esc_html( wp_html_excerpt( $src['url'], 60, '…' ) ); ?></code>
-								</td>
-								<td>
-									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-										<?php wp_nonce_field( 'pcal_source' ); ?>
-										<input type="hidden" name="action" value="pcal_source">
-										<input type="hidden" name="do" value="category">
-										<input type="hidden" name="source" value="<?php echo esc_attr( $id ); ?>">
-										<?php self::category_dropdown( 'pcal_category', $src['category'] ); ?>
-										<button class="button button-small"><?php esc_html_e( 'OK', 'calendrier-maison' ); ?></button>
-									</form>
-								</td>
-								<td>
-									<?php
-									if ( $src['last_sync'] ) {
-										echo esc_html( wp_date( 'j M Y H:i', $src['last_sync'] ) ) . '<br>';
-										if ( $src['last_error'] ) {
-											echo '<span class="pcal-error">' . esc_html( $src['last_error'] ) . '</span>';
-										} else {
-											echo '<span class="description">' . esc_html( self::result_text( $src['last_result'] ) ) . '</span>';
-										}
-									} else {
-										esc_html_e( 'Jamais', 'calendrier-maison' );
-									}
-									?>
-								</td>
-								<td class="pcal-actions">
-									<?php foreach ( array( 'sync' => __( 'Synchroniser maintenant', 'calendrier-maison' ), 'toggle' => empty( $src['active'] ) ? __( 'Réactiver', 'calendrier-maison' ) : __( 'Mettre en pause', 'calendrier-maison' ), 'delete' => __( 'Supprimer', 'calendrier-maison' ) ) as $do => $label ) : ?>
-										<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" <?php echo 'delete' === $do ? 'onsubmit="return confirm(\'' . esc_js( __( 'Supprimer cette source ? Les événements déjà importés restent en place.', 'calendrier-maison' ) ) . '\');"' : ''; ?>>
-											<?php wp_nonce_field( 'pcal_source' ); ?>
-											<input type="hidden" name="action" value="pcal_source">
-											<input type="hidden" name="do" value="<?php echo esc_attr( $do ); ?>">
-											<input type="hidden" name="source" value="<?php echo esc_attr( $id ); ?>">
-											<button class="button <?php echo 'sync' === $do ? 'button-primary' : ( 'delete' === $do ? 'button-link-delete' : '' ); ?>"><?php echo esc_html( $label ); ?></button>
-										</form>
-									<?php endforeach; ?>
-								</td>
-							</tr>
-						<?php endforeach; ?>
-						</tbody>
-					</table>
-					<p class="description">
+			<div class="pcal-stats">
+				<div class="pcal-stat">
+					<span class="pcal-stat-value"><?php echo esc_html( number_format_i18n( $total ) ); ?></span>
+					<span class="pcal-stat-label"><?php esc_html_e( 'événements dans le calendrier', 'calendrier-maison' ); ?></span>
+				</div>
+				<div class="pcal-stat">
+					<span class="pcal-stat-value"><?php echo esc_html( number_format_i18n( count( $sources ) ) ); ?></span>
+					<span class="pcal-stat-label"><?php echo esc_html( _n( 'URL Outlook synchronisée', 'URL Outlook synchronisées', max( 1, count( $sources ) ), 'calendrier-maison' ) ); ?></span>
+				</div>
+				<div class="pcal-stat">
+					<span class="pcal-stat-value"><?php echo $next && $sources ? esc_html( wp_date( 'H:i', $next ) ) : '—'; ?></span>
+					<span class="pcal-stat-label">
 						<?php
-						$intervals = PCAL_Sources::intervals();
-						printf(
-							/* translators: 1: fréquence, 2: prochaine exécution */
-							esc_html__( 'Synchronisation automatique : %1$s. Prochaine exécution : %2$s.', 'calendrier-maison' ),
-							esc_html( $intervals[ $s['sync_interval'] ] ?? $s['sync_interval'] ),
-							$next ? esc_html( wp_date( 'j M Y H:i', $next ) ) : '—'
-						);
+						if ( $next && $sources ) {
+							/* translators: 1: date, 2: fréquence */
+							printf( esc_html__( 'prochaine synchro (%1$s, %2$s)', 'calendrier-maison' ), esc_html( wp_date( 'j M', $next ) ), esc_html( mb_strtolower( $intervals[ $s['sync_interval'] ] ?? $s['sync_interval'] ) ) );
+						} else {
+							esc_html_e( 'prochaine synchro', 'calendrier-maison' );
+						}
 						?>
-					</p>
-				<?php endif; ?>
-
-				<h3><?php esc_html_e( 'Ajouter une URL', 'calendrier-maison' ); ?></h3>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="pcal-inline-form">
-					<?php wp_nonce_field( 'pcal_source' ); ?>
-					<input type="hidden" name="action" value="pcal_source">
-					<input type="hidden" name="do" value="add">
-					<p><label><?php esc_html_e( 'Nom', 'calendrier-maison' ); ?><br><input type="text" name="pcal_name" class="regular-text" placeholder="<?php esc_attr_e( 'Calendrier Outlook', 'calendrier-maison' ); ?>"></label></p>
-					<p><label><?php esc_html_e( 'Lien ICS publié', 'calendrier-maison' ); ?><br><input type="url" name="pcal_url" class="large-text" required placeholder="https://outlook.office365.com/owa/calendar/…/calendar.ics"></label></p>
-					<p><label><?php esc_html_e( 'Catégorie si aucun mot-clé ne correspond', 'calendrier-maison' ); ?><br><?php self::category_dropdown( 'pcal_category' ); ?></label></p>
-					<?php submit_button( __( 'Ajouter et synchroniser', 'calendrier-maison' ), 'primary', 'submit', false ); ?>
-				</form>
+					</span>
+				</div>
+				<div class="pcal-stat">
+					<span class="pcal-stat-value"><?php echo esc_html( sprintf( '-%d / +%d', (int) $s['past_months'], (int) $s['future_months'] ) ); ?></span>
+					<span class="pcal-stat-label"><?php esc_html_e( 'mois importés (passés / à venir)', 'calendrier-maison' ); ?></span>
+				</div>
 			</div>
 
-			<div class="pcal-card">
-				<h2><?php esc_html_e( '2. Importer un fichier .ics', 'calendrier-maison' ); ?></h2>
-				<details class="pcal-tuto" open>
-					<summary><?php esc_html_e( 'Comment créer le fichier depuis Outlook classique', 'calendrier-maison' ); ?></summary>
-					<ol>
-						<li><?php echo wp_kses( __( 'Ouvrez Outlook et allez dans <strong>Calendrier</strong>, puis sélectionnez le calendrier à exporter.', 'calendrier-maison' ), array( 'strong' => array() ) ); ?></li>
-						<li><?php echo wp_kses( __( 'Menu <strong>Fichier › Enregistrer le calendrier</strong>.', 'calendrier-maison' ), array( 'strong' => array() ) ); ?></li>
-						<li><?php echo wp_kses( __( 'Cliquez sur <strong>Autres options</strong>.', 'calendrier-maison' ), array( 'strong' => array() ) ); ?></li>
-						<li><?php echo wp_kses( __( 'Dans « Détails », choisissez <strong>Détails limités</strong> (titres et horaires, sans les informations privées).', 'calendrier-maison' ), array( 'strong' => array() ) ); ?></li>
-						<li><?php echo wp_kses( __( 'Dans « Plage de dates », choisissez la <strong>période</strong> à exporter, puis <strong>OK</strong>.', 'calendrier-maison' ), array( 'strong' => array() ) ); ?></li>
-						<li><?php echo wp_kses( __( '<strong>Enregistrez</strong> le fichier .ics sur votre ordinateur.', 'calendrier-maison' ), array( 'strong' => array() ) ); ?></li>
-						<li><?php echo wp_kses( __( 'Revenez ici, choisissez le fichier et cliquez sur <strong>Importer</strong>. Vous pouvez réimporter un nouveau fichier à tout moment : les événements existants sont mis à jour, sans doublons.', 'calendrier-maison' ), array( 'strong' => array() ) ); ?></li>
-					</ol>
-					<p class="description"><?php esc_html_e( 'Les créneaux qu\'Outlook exporte sans détails (« Provisoire », « Occupé »…) sont ignorés automatiquement (réglable dans Réglages).', 'calendrier-maison' ); ?></p>
-				</details>
-				<form method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-					<?php wp_nonce_field( 'pcal_import_file' ); ?>
-					<input type="hidden" name="action" value="pcal_import_file">
-					<p><input type="file" name="pcal_file" accept=".ics,text/calendar" required></p>
-					<p><label><?php esc_html_e( 'Catégorie si aucun mot-clé ne correspond', 'calendrier-maison' ); ?><br><?php self::category_dropdown( 'pcal_category' ); ?></label></p>
-					<p><label><input type="checkbox" name="pcal_delete_missing" value="1">
-						<?php esc_html_e( 'Ce fichier remplace le précédent : mettre à la corbeille les événements importés par fichier qui n\'y figurent plus', 'calendrier-maison' ); ?></label></p>
-					<?php submit_button( __( 'Importer', 'calendrier-maison' ), 'primary', 'submit', false ); ?>
-				</form>
+			<p class="pcal-import-intro">
+				<?php esc_html_e( "Pas de doublons : chaque événement Outlook a un identifiant unique, donc un réimport met à jour l'existant au lieu de le recopier. Les créneaux sans détails (« Provisoire », « Occupé ») sont ignorés.", 'calendrier-maison' ); ?>
+			</p>
+
+			<div class="pcal-panel">
+				<section class="pcal-card2" aria-labelledby="pcal-h-url">
+					<div class="pcal-card-head">
+						<div>
+							<h2 id="pcal-h-url"><?php esc_html_e( 'URL Outlook synchronisée', 'calendrier-maison' ); ?> <span class="pcal-badge"><?php esc_html_e( 'Recommandé', 'calendrier-maison' ); ?></span></h2>
+							<p class="pcal-card-intro"><?php esc_html_e( 'Le calendrier se met à jour tout seul, sans réimporter de fichier.', 'calendrier-maison' ); ?></p>
+						</div>
+					</div>
+
+					<?php if ( $sources ) : ?>
+						<ul class="pcal-source-list">
+							<?php foreach ( $sources as $id => $src ) : ?>
+								<?php
+								$state = empty( $src['active'] ) ? 'paused' : ( $src['last_error'] ? 'error' : ( $src['last_sync'] ? 'ok' : 'never' ) );
+								$state_label = array(
+									'paused' => __( 'En pause', 'calendrier-maison' ),
+									'error'  => __( 'Erreur', 'calendrier-maison' ),
+									'ok'     => __( 'Synchronisée', 'calendrier-maison' ),
+									'never'  => __( 'Jamais synchronisée', 'calendrier-maison' ),
+								);
+								?>
+								<li class="pcal-source is-<?php echo esc_attr( $state ); ?>">
+									<div class="pcal-source-top">
+										<div class="pcal-source-id">
+											<strong><?php echo esc_html( $src['name'] ); ?></strong>
+											<span class="pcal-pill pcal-pill-<?php echo esc_attr( $state ); ?>"><?php echo esc_html( $state_label[ $state ] ); ?></span>
+											<code class="pcal-url" title="<?php echo esc_attr( $src['url'] ); ?>"><?php echo esc_html( wp_html_excerpt( $src['url'], 70, '…' ) ); ?></code>
+										</div>
+										<div class="pcal-source-actions">
+											<?php
+											self::source_button( $id, 'sync', __( 'Synchroniser maintenant', 'calendrier-maison' ), 'pcal-btn-primary pcal-btn-sm' );
+											self::source_button( $id, 'toggle', empty( $src['active'] ) ? __( 'Réactiver', 'calendrier-maison' ) : __( 'Mettre en pause', 'calendrier-maison' ), 'pcal-btn-ghost pcal-btn-sm' );
+											self::source_button( $id, 'delete', __( 'Supprimer', 'calendrier-maison' ), 'pcal-btn-ghost pcal-btn-sm pcal-btn-danger' );
+											?>
+										</div>
+									</div>
+									<div class="pcal-source-bottom">
+										<div class="pcal-source-last">
+											<span class="pcal-field-label"><?php esc_html_e( 'Dernière synchro', 'calendrier-maison' ); ?></span>
+											<?php if ( $src['last_sync'] ) : ?>
+												<span><?php echo esc_html( wp_date( 'j M Y à H:i', $src['last_sync'] ) ); ?></span>
+												<?php if ( $src['last_error'] ) : ?>
+													<span class="pcal-error"><?php echo esc_html( $src['last_error'] ); ?></span>
+												<?php else : ?>
+													<span class="pcal-field-help"><?php echo esc_html( self::result_text( $src['last_result'] ) ); ?></span>
+												<?php endif; ?>
+											<?php else : ?>
+												<span><?php esc_html_e( 'Jamais', 'calendrier-maison' ); ?></span>
+											<?php endif; ?>
+										</div>
+										<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="pcal-source-cat">
+											<?php wp_nonce_field( 'pcal_source' ); ?>
+											<input type="hidden" name="action" value="pcal_source">
+											<input type="hidden" name="do" value="category">
+											<input type="hidden" name="source" value="<?php echo esc_attr( $id ); ?>">
+											<label class="pcal-field-label" for="pcal-cat-<?php echo esc_attr( $id ); ?>"><?php esc_html_e( 'Catégorie par défaut', 'calendrier-maison' ); ?></label>
+											<span class="pcal-inline">
+												<?php
+												wp_dropdown_categories(
+													array(
+														'taxonomy'          => PCAL_TAXONOMY,
+														'name'              => 'pcal_category',
+														'id'                => 'pcal-cat-' . $id,
+														'selected'          => (int) $src['category'],
+														'hide_empty'        => false,
+														'show_option_none'  => __( '— Selon les mots-clés seulement —', 'calendrier-maison' ),
+														'option_none_value' => 0,
+														'hierarchical'      => true,
+													)
+												);
+												?>
+												<button type="submit" class="pcal-btn-ghost pcal-btn-sm"><?php esc_html_e( 'Enregistrer', 'calendrier-maison' ); ?></button>
+											</span>
+										</form>
+									</div>
+								</li>
+							<?php endforeach; ?>
+						</ul>
+					<?php endif; ?>
+
+					<details class="pcal-add" <?php echo $sources ? '' : 'open'; ?>>
+						<summary><?php echo $sources ? esc_html__( '+ Ajouter une autre URL', 'calendrier-maison' ) : esc_html__( 'Ajouter une URL', 'calendrier-maison' ); ?></summary>
+						<div class="pcal-add-body">
+							<ol class="pcal-steps-mini">
+								<li><?php echo wp_kses( __( 'Dans <strong>Outlook sur le web</strong> : Paramètres › Calendrier › Calendriers partagés.', 'calendrier-maison' ), $strong ); ?></li>
+								<li><?php echo wp_kses( __( '<strong>Publier un calendrier</strong> : choisissez le calendrier et « Peut afficher tous les détails », puis Publier.', 'calendrier-maison' ), $strong ); ?></li>
+								<li><?php echo wp_kses( __( 'Copiez le <strong>lien ICS</strong> et collez-le ci-dessous.', 'calendrier-maison' ), $strong ); ?></li>
+							</ol>
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+								<?php wp_nonce_field( 'pcal_source' ); ?>
+								<input type="hidden" name="action" value="pcal_source">
+								<input type="hidden" name="do" value="add">
+								<div class="pcal-grid2">
+									<label class="pcal-field"><span class="pcal-field-label"><?php esc_html_e( 'Nom', 'calendrier-maison' ); ?></span>
+										<input type="text" name="pcal_name" placeholder="<?php esc_attr_e( 'Calendrier Outlook', 'calendrier-maison' ); ?>"></label>
+									<label class="pcal-field"><span class="pcal-field-label"><?php esc_html_e( 'Catégorie si aucun mot-clé ne correspond', 'calendrier-maison' ); ?></span>
+										<?php self::category_dropdown( 'pcal_category' ); ?></label>
+								</div>
+								<label class="pcal-field"><span class="pcal-field-label"><?php esc_html_e( 'Lien ICS publié', 'calendrier-maison' ); ?></span>
+									<input type="url" name="pcal_url" required placeholder="https://outlook.office365.com/owa/calendar/…/calendar.ics"></label>
+								<button type="submit" class="pcal-btn-primary"><?php esc_html_e( 'Ajouter et synchroniser', 'calendrier-maison' ); ?></button>
+							</form>
+						</div>
+					</details>
+				</section>
+
+				<section class="pcal-card2" aria-labelledby="pcal-h-file">
+					<h2 id="pcal-h-file"><?php esc_html_e( 'Importer un fichier .ics', 'calendrier-maison' ); ?></h2>
+					<p class="pcal-card-intro"><?php esc_html_e( "Pour un import ponctuel depuis Outlook classique. Vous pouvez réimporter un nouveau fichier à tout moment : l'existant est mis à jour, sans doublons.", 'calendrier-maison' ); ?></p>
+					<div class="pcal-file-layout">
+						<form method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="pcal-file-form">
+							<?php wp_nonce_field( 'pcal_import_file' ); ?>
+							<input type="hidden" name="action" value="pcal_import_file">
+							<label class="pcal-drop">
+								<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V16"/></svg>
+								<span class="pcal-drop-title"><?php esc_html_e( 'Choisir le fichier .ics', 'calendrier-maison' ); ?></span>
+								<span class="pcal-drop-name" data-empty="<?php esc_attr_e( 'ou glissez-le ici', 'calendrier-maison' ); ?>"><?php esc_html_e( 'ou glissez-le ici', 'calendrier-maison' ); ?></span>
+								<input type="file" name="pcal_file" accept=".ics,text/calendar" required>
+							</label>
+							<label class="pcal-field"><span class="pcal-field-label"><?php esc_html_e( 'Catégorie si aucun mot-clé ne correspond', 'calendrier-maison' ); ?></span>
+								<?php self::category_dropdown( 'pcal_category' ); ?></label>
+							<div class="pcal-row">
+								<span>
+									<span class="pcal-row-label"><?php esc_html_e( 'Ce fichier remplace le précédent', 'calendrier-maison' ); ?></span>
+									<span class="pcal-row-help"><?php esc_html_e( "Met à la corbeille les événements importés par fichier qui n'y figurent plus.", 'calendrier-maison' ); ?></span>
+								</span>
+								<span class="pcal-switch"><input type="checkbox" name="pcal_delete_missing" value="1" aria-label="<?php esc_attr_e( 'Ce fichier remplace le précédent', 'calendrier-maison' ); ?>"><span class="pcal-switch-track"></span></span>
+							</div>
+							<button type="submit" class="pcal-btn-primary"><?php esc_html_e( 'Importer', 'calendrier-maison' ); ?></button>
+						</form>
+
+						<aside class="pcal-tuto2" aria-labelledby="pcal-h-tuto">
+							<h3 id="pcal-h-tuto"><?php esc_html_e( 'Créer le fichier depuis Outlook classique', 'calendrier-maison' ); ?></h3>
+							<ol>
+								<li><?php echo wp_kses( __( 'Ouvrez <strong>Calendrier</strong> et sélectionnez le calendrier à exporter.', 'calendrier-maison' ), $strong ); ?></li>
+								<li><?php echo wp_kses( __( 'Menu <strong>Fichier › Enregistrer le calendrier</strong>.', 'calendrier-maison' ), $strong ); ?></li>
+								<li><?php echo wp_kses( __( 'Cliquez sur <strong>Autres options</strong>.', 'calendrier-maison' ), $strong ); ?></li>
+								<li><?php echo wp_kses( __( 'Détails : <strong>Détails limités</strong> (titres et horaires).', 'calendrier-maison' ), $strong ); ?></li>
+								<li><?php echo wp_kses( __( 'Plage de dates : choisissez la <strong>période</strong>, puis OK.', 'calendrier-maison' ), $strong ); ?></li>
+								<li><?php echo wp_kses( __( '<strong>Enregistrez</strong> le fichier, puis importez-le ici.', 'calendrier-maison' ), $strong ); ?></li>
+							</ol>
+						</aside>
+					</div>
+				</section>
 			</div>
 		</div>
 		<?php

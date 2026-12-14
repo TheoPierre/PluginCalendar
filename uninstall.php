@@ -30,3 +30,4 @@ foreach ( array( 'pcal_settings', 'pcal_sources', 'pcal_cache_version', 'pcal_fl
 	delete_option( $pcal_option );
 }
 $wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '\_transient\_pcal\_%' OR option_name LIKE '\_transient\_timeout\_pcal\_%'" );
+delete_site_transient( 'pcal_github_release' );
