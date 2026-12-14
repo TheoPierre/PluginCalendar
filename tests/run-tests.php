@@ -233,5 +233,39 @@ update_term_meta( $cats['Interne'], 'pcal_priority', 0 );
 $n = PCAL_Importer::recategorize_all();
 check( 'Nouveau mot-clé appliqué aux événements existants', $n > 0 && in_array( 'Interne', $cat_names( $override ), true ) );
 
+echo "Mises à jour GitHub\n";
+$pcal_fake = function ( $tag, $assets = array() ) {
+	return function ( $pre, $args, $url ) use ( $tag, $assets ) {
+		if ( false === strpos( $url, 'api.github.com/repos/TheoPierre/PluginCalendar/releases/latest' ) ) {
+			return $pre;
+		}
+		return array( 'response' => array( 'code' => 200, 'message' => 'OK' ), 'headers' => array(), 'cookies' => array(), 'body' => wp_json_encode( array(
+			'tag_name' => $tag, 'draft' => false, 'prerelease' => false, 'body' => 'Notes', 'assets' => $assets,
+			'zipball_url' => 'https://api.github.com/repos/TheoPierre/PluginCalendar/zipball/' . $tag,
+		) ) );
+	};
+};
+$base = plugin_basename( PCAL_FILE );
+$f    = $pcal_fake( 'v99.0.0' );
+add_filter( 'pre_http_request', $f, 10, 3 );
+PCAL_Updater::forget_release();
+$u = PCAL_Updater::check( false, array(), $base );
+check( 'Nouvelle version détectée depuis la release', is_array( $u ) && '99.0.0' === $u['version'] && false !== strpos( $u['package'], 'zipball/v99.0.0' ) );
+check( "Pas d'interférence avec les autres plugins", 'x' === PCAL_Updater::check( 'x', array(), 'autre/autre.php' ) );
+remove_filter( 'pre_http_request', $f, 10 );
+$f = $pcal_fake( 'v99.0.1', array( array( 'name' => 'plugincalendar.zip', 'browser_download_url' => 'https://github.com/TheoPierre/PluginCalendar/releases/download/v99.0.1/plugincalendar.zip' ) ) );
+add_filter( 'pre_http_request', $f, 10, 3 );
+$r = PCAL_Updater::latest( true );
+check( 'Le zip joint à la release est préféré', $r && false !== strpos( $r['package'], 'releases/download/v99.0.1/plugincalendar.zip' ) );
+remove_filter( 'pre_http_request', $f, 10 );
+$f = $pcal_fake( 'v99.0.2', array( array( 'name' => 'plugincalendar.zip', 'browser_download_url' => 'https://evil.example.com/plugincalendar.zip' ) ) );
+add_filter( 'pre_http_request', $f, 10, 3 );
+$r = PCAL_Updater::latest( true );
+check( 'Téléchargement hors GitHub refusé', $r && 0 === strpos( $r['package'], 'https://api.github.com/' ) );
+remove_filter( 'pre_http_request', $f, 10 );
+PCAL_Updater::forget_release();
+$hdr = get_file_data( PCAL_FILE, array( 'u' => 'Update URI', 'v' => 'Version' ) );
+check( 'En-tête Update URI et version cohérente', 'https://github.com/TheoPierre/PluginCalendar' === $hdr['u'] && PCAL_VERSION === $hdr['v'] );
+
 printf( "\n%d réussis, %d échoués\n", $GLOBALS['pcal_pass'], $GLOBALS['pcal_fail'] );
 exit( $GLOBALS['pcal_fail'] ? 1 : 0 );

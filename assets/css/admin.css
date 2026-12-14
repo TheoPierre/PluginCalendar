@@ -133,6 +133,63 @@
 .pcal-wiz-code { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
 .pcal-wiz-code code { font-size: 15px; padding: 8px 12px; border-radius: 6px; }
 .pcal-wiz-foot { text-align: center; color: var(--pcal-soft); margin-top: 16px; }
+
+/* ---------- Page Importer (même style que les réglages) ---------- */
+.pcal-import { max-width: 1100px; }
+.pcal-import .pcal-import-notice { margin: 0 0 16px; }
+.pcal-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.pcal-stat { background: #fff; border: 1px solid var(--pcal-line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+.pcal-stat-value { font-size: 22px; font-weight: 700; line-height: 1.2; }
+.pcal-stat-label { font-size: 12.5px; color: var(--pcal-soft); }
+.pcal-import-intro { margin: 0 0 18px; font-size: 13px; color: var(--pcal-soft); }
+.pcal-badge { display: inline-block; vertical-align: 2px; margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: color-mix(in srgb, var(--pcal-admin-accent) 14%, #fff); color: color-mix(in srgb, var(--pcal-admin-accent) 60%, #000); }
+.pcal-btn-sm { min-height: 34px; padding: 0 14px; font-size: 13px; border-radius: 7px; }
+.pcal-btn-ghost { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 14px; border: 1px solid #c3c4c7; border-radius: 7px; background: #fff; color: var(--pcal-ink); font-size: 13px; cursor: pointer; }
+.pcal-btn-ghost:hover { background: #f6f7f7; }
+.pcal-btn-ghost:focus-visible { outline: 2px solid var(--pcal-admin-accent); outline-offset: 2px; }
+.pcal-source-list { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.pcal-source { margin: 0; border: 1px solid var(--pcal-line); border-left: 4px solid var(--pcal-admin-accent); border-radius: 10px; padding: 14px 16px; }
+.pcal-source.is-error { border-left-color: #d63638; }
+.pcal-source.is-paused, .pcal-source.is-never { border-left-color: #a7aaad; }
+.pcal-source-top, .pcal-source-bottom { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.pcal-source-bottom { margin-top: 12px; padding-top: 12px; border-top: 1px solid #f0f0f1; }
+.pcal-source-id { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; flex: 1 1 320px; }
+.pcal-source-id strong { font-size: 15px; }
+.pcal-source-id .pcal-url { flex-basis: 100%; font-size: 11.5px; word-break: break-all; background: none; padding: 0; color: var(--pcal-soft); }
+.pcal-source-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.pcal-source-actions form { margin: 0; }
+.pcal-source-last, .pcal-source-cat { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.pcal-source-cat select { min-height: 34px; border-radius: 7px; max-width: 260px; }
+.pcal-pill { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+.pcal-pill-ok { background: #e7f5ec; color: #1e6b3a; }
+.pcal-pill-error { background: #fcf0f1; color: #b32d2e; }
+.pcal-pill-paused, .pcal-pill-never { background: #f0f0f1; color: #50575e; }
+.pcal-add { border: 1px dashed #c3c4c7; border-radius: 10px; }
+.pcal-add summary { cursor: pointer; padding: 12px 16px; font-weight: 600; color: color-mix(in srgb, var(--pcal-admin-accent) 65%, #000); min-height: 20px; }
+.pcal-add-body { padding: 0 16px 16px; }
+.pcal-add .pcal-field input { width: 100%; }
+.pcal-steps-mini { margin: 0 0 14px 18px; font-size: 13px; color: var(--pcal-soft); }
+.pcal-steps-mini li { margin-bottom: 4px; }
+.pcal-file-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 22px; align-items: start; }
+.pcal-file-form { display: flex; flex-direction: column; gap: 6px; }
+.pcal-file-form .pcal-row { margin-bottom: 8px; }
+.pcal-file-form .pcal-btn-primary { align-self: flex-start; }
+.pcal-drop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 26px 16px; margin-bottom: 10px; border: 2px dashed #c3c4c7; border-radius: 12px; background: #fafafa; color: var(--pcal-soft); text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
+.pcal-drop:hover, .pcal-drop.is-over { border-color: var(--pcal-admin-accent); background: color-mix(in srgb, var(--pcal-admin-accent) 6%, #fff); }
+.pcal-drop.has-file { border-style: solid; border-color: var(--pcal-admin-accent); }
+.pcal-drop:focus-within { outline: 2px solid var(--pcal-admin-accent); outline-offset: 2px; }
+.pcal-drop-title { font-size: 14px; font-weight: 600; color: var(--pcal-ink); }
+.pcal-drop-name { font-size: 12.5px; word-break: break-all; }
+.pcal-drop input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.pcal-tuto2 { background: #f6f7f7; border-radius: 12px; padding: 16px 18px; }
+.pcal-tuto2 h3 { margin: 0 0 10px; font-size: 14px; }
+.pcal-tuto2 ol { margin: 0; padding: 0; list-style: none; counter-reset: pcal-step; }
+.pcal-tuto2 li { counter-increment: pcal-step; position: relative; padding: 0 0 10px 34px; margin: 0; font-size: 13px; line-height: 1.5; }
+.pcal-tuto2 li::before { content: counter(pcal-step); position: absolute; left: 0; top: -1px; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 1px solid #c3c4c7; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+@media (max-width: 960px) {
+	.pcal-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.pcal-file-layout { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 782px) {
 	.pcal-grid2, .pcal-wiz-choices { grid-template-columns: minmax(0, 1fr); }
 	.pcal-wiz-addcat { grid-template-columns: 1fr; }
